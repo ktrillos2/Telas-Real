@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-11-30 — Sin aviso blanco y negro al agregar desde las tarjetas
+- `product-card.tsx`: se quitan los avisos (toast) de "¡Agregando tela al carrito!", "Tela actualizada" y "Se eliminó"; queda la burbuja verde "¡Agregado al carrito!" y el contador − 1 m + de la tarjeta.
+
 ## 2026-11-30 — Avatares: sin fallos en vistas previas
 - `stegaClean` sobre el filtro personalizado del avatar: en desarrollo y vistas previas de Vercel Sanity agrega caracteres invisibles al texto y los avatares de un solo término (Oficina, Vestidos) quedaban en 0. Verificado en producción y local: Deportivo 12, Camisetas 22, Oficina 11, Vestidos 16, Pijamas 82, Sets 23.
 
