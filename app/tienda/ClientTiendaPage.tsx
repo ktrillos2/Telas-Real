@@ -1,4 +1,5 @@
 "use client"
+import { stegaClean } from "next-sanity"
 import { ACTIVE_BADGE_PROJECTION } from "@/lib/badge"
 import { fixAttributes } from "@/lib/fix-text"
 
@@ -1079,7 +1080,8 @@ function TiendaContent({ categoryHeading, categoryIntro, urlUso, urlCategory, ur
 
         // 3. Filtro personalizado: varias telas separadas por comas ("Licra deportiva, Savegre, Pithaya");
         // la tela aparece si coincide con cualquiera. Antes se buscaba el texto completo con las comas y no salía nada.
-        const customTerms = (currentActiveAvatarObj.customFilter || currentActiveAvatarObj.title || '')
+        // stegaClean: en las vistas previas Sanity agrega caracteres invisibles al texto y ninguna tela coincidía
+        const customTerms = stegaClean(currentActiveAvatarObj.customFilter || currentActiveAvatarObj.title || '')
           .split(/[,;\n]+/)
           .map((t: string) => t.trim())
           .filter(Boolean)

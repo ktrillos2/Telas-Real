@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-11-30 — Avatares: sin fallos en vistas previas
+- `stegaClean` sobre el filtro personalizado del avatar: en desarrollo y vistas previas de Vercel Sanity agrega caracteres invisibles al texto y los avatares de un solo término (Oficina, Vestidos) quedaban en 0. Verificado en producción y local: Deportivo 12, Camisetas 22, Oficina 11, Vestidos 16, Pijamas 82, Sets 23.
+
 ## 2026-11-28 — Dashboard: CSV de pedidos con los filtros
 - Nuevo botón "Descargar CSV Pedidos (N)": exporta los pedidos que se ven con los filtros (estado, método de pago, período y búsqueda), o solo los marcados si hay seleccionados. Columnas: pedido, fecha, estado, pago, entrega, cliente y contacto, dirección, productos, metros, subtotal, descuentos, cupón, envío, total, transportadora, guía y notas. El archivo se nombra con los filtros (ej. pedidos_cancelado_todos.csv).
 - El botón verde que existía exporta el catálogo de productos para Google (no pedidos); ahora se llama "CSV Catálogo de Productos (Google)".
