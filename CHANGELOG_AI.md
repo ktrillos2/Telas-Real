@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-01 — Blog: paginador y buscador funcionando
+- `/blogs`: siempre pedía los 9 primeros artículos, así que "Siguiente" repetía la misma página. Ahora usa el total de artículos, muestra números de página (1 2 … 4), Anterior/Siguiente con rel prev/next, y una página fuera de rango muestra la última.
+- El buscador del blog ahora busca (título y descripción, `?q=`), muestra cuántos resultados hay y "Ver todos"; los resultados no se indexan. Canonical por página (`/blogs?page=2`).
+
 ## 2026-11-30 — Sin aviso blanco y negro al agregar desde las tarjetas
 - `product-card.tsx`: se quitan los avisos (toast) de "¡Agregando tela al carrito!", "Tela actualizada" y "Se eliminó"; queda la burbuja verde "¡Agregado al carrito!" y el contador − 1 m + de la tarjeta.
 
