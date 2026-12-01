@@ -12,6 +12,7 @@ export const productReview = defineType({
       title: 'Producto Asociado',
       type: 'reference',
       to: [{ type: 'product' }],
+      weak: true,
       description: 'Producto al que pertenece esta reseña (opcional si se asocia por slug)',
     }),
     defineField({

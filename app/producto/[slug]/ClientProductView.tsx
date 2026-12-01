@@ -1432,7 +1432,7 @@ export default function ClientProductView({ product, featuredProducts, initialRe
                             </p>
                         </div>
                         <ProductReviews
-                            productId={product?.id || product?._id}
+                            productId={selectedColorVariant?.id || product?.id || product?._id}
                             productSlug={product?.slug || ""}
                             productTitle={product?.name || product?.title || "Tela"}
                             productFamilySlug={product?.unifiedSlug || product?.slug}

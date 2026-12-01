@@ -415,7 +415,9 @@ export function ProductReviews({
       setIsModalOpen(false)
     } catch (error: any) {
       console.error("Error al enviar reseña:", error)
-      toast.error(error?.message || "Ocurrió un error al guardar tu reseña.")
+      toast.error("No pudimos publicar tu reseña", {
+        description: error?.message || "Intenta de nuevo en unos minutos. Tu texto sigue en el formulario.",
+      })
     } finally {
       setIsSubmitting(false)
       setSubmitProgress("")

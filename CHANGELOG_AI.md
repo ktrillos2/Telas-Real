@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-01 — Reseñas en telas unificadas
+- Error "references non-existent document tela-satin-x-metros-elegante": la ficha unificada enviaba su id (no es un documento de Sanity) y Sanity rechazaba la reseña. Ahora la ficha envía el id del color elegido y la API solo enlaza el producto si existe (por id o por slug); si no, la reseña se guarda igual por slug/familia. Referencia débil (`weak`) para no bloquear el borrado de productos.
+- El aviso de error ya no muestra el texto técnico de Sanity: "No pudimos publicar tu reseña" con descripción, igual que el aviso de éxito. El formulario conserva lo escrito.
+
 ## 2026-12-01 — Blog: paginador y buscador funcionando
 - `/blogs`: siempre pedía los 9 primeros artículos, así que "Siguiente" repetía la misma página. Ahora usa el total de artículos, muestra números de página (1 2 … 4), Anterior/Siguiente con rel prev/next, y una página fuera de rango muestra la última.
 - El buscador del blog ahora busca (título y descripción, `?q=`), muestra cuántos resultados hay y "Ver todos"; los resultados no se indexan. Canonical por página (`/blogs?page=2`).

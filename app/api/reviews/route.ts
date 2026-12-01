@@ -211,11 +211,17 @@ export async function POST(req: NextRequest) {
       createdAt: new Date().toISOString(),
     };
 
-    if (productId && !productId.startsWith("unified-")) {
-      reviewDoc.product = {
-        _type: "reference",
-        _ref: productId,
-      };
+    // La reseña se enlaza al producto solo si existe en Sanity. En las telas unificadas (ej. Satin con
+    // varios colores) el id de la ficha no es un documento real y Sanity rechazaba toda la reseña.
+    const productRef = await client.fetch<string | null>(
+      `coalesce(
+        *[_type == "product" && _id == $id && !(_id in path("drafts.**"))][0]._id,
+        *[_type == "product" && slug.current == $slug && !(_id in path("drafts.**"))][0]._id
+      )`,
+      { id: String(productId || ""), slug: String(productSlug || "") }
+    );
+    if (productRef) {
+      reviewDoc.product = { _type: "reference", _ref: productRef, _weak: true };
     }
 
     const createdDoc = await client.create(reviewDoc);
@@ -246,8 +252,9 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: any) {
     console.error("[Reviews POST] Error al crear reseña en Sanity:", error);
+    // Al cliente no se le muestra el error técnico de Sanity
     return NextResponse.json(
-      { error: error?.message || "Error al guardar la reseña en Sanity." },
+      { error: "No pudimos guardar tu reseña en este momento. Intenta de nuevo en unos minutos." },
       { status: 500 }
     );
   }
