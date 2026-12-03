@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-03 — Rollo ligado a la tela: "Por metros | Rollo cerrado"
+- Nuevo campo en el producto de rollo: "Tela por metros de este rollo" (basta un color). En la página de esa tela aparece "Por metros | Rollo cerrado"; al elegir rollo se muestran las fotos del producto de rollo y el carrito lleva ese producto (con el color elegido), su precio y los rangos de la lista de precios por volumen.
+
 ## 2026-12-03 — Rollo cerrado solo en productos aparte
 - La venta por rollo ya no sale en las telas normales (vuelven a solo metros). Nuevo campo en Productos: "Producto de venta por rollo cerrado"; en esos productos la ficha muestra directamente el selector de rollos con los rangos Mayorista → Alto volumen → Premium. El producto toma los precios de su referencia en Precios por volumen (por nombre o en "Productos asignados a mano").
 

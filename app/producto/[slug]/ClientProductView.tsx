@@ -10,7 +10,7 @@ import { ProductReviews } from "@/components/product-reviews"
 import { ProductCard } from "@/components/product-card"
 import { DesignSelector } from "@/components/design-selector"
 import { VolumePriceTable } from "@/components/volume-price-table"
-import { RollPurchase } from "@/components/roll-purchase"
+import { RollPurchase, SaleModeToggle, type SaleMode } from "@/components/roll-purchase"
 import { useVolumePricing } from "@/lib/hooks/use-volume-pricing"
 import { matchPriceRow, rollInfo, rollQuote, ROLL_NAME_SUFFIX } from "@/lib/volume-pricing"
 import { EventTagBadge } from "@/components/event-tag-badge"
@@ -175,7 +175,8 @@ export default function ClientProductView({ product, featuredProducts, initialRe
         ? initialReviews.reduce((acc: number, r: any) => acc + (r.rating || 5), 0) / reviewsCount
         : 5.0;
     const [quantity, setQuantity] = useState(1)
-    // Venta por rollo cerrado (solo productos marcados "Producto de venta por rollo cerrado"): cuántos rollos
+    // Venta por rollo cerrado: productos de rollo, o la tela por metros con su producto de rollo ligado ("Por metros | Rollo cerrado")
+    const [saleMode, setSaleMode] = useState<SaleMode>("meters")
     const [rolls, setRolls] = useState(1)
     const [selectedImageIndex, setSelectedImageIndex] = useState(0)
     const mobileSliderRef = useRef<HTMLDivElement>(null)
@@ -458,19 +459,27 @@ export default function ClientProductView({ product, featuredProducts, initialRe
     // Rollo cerrado (lista de precios por volumen): se cobra desde el 2º precio y mejora con más rollos
     const volumePricing = useVolumePricing()
     const variantName = selectedColorVariant ? `${product.name} (${selectedColorVariant.name})` : product.name
-    const roll = isUnit || isHilo || product?.soldByRoll !== true
+    /** Producto de rollo ligado a esta tela (sus fotos, precio e id se usan al elegir "Rollo cerrado") */
+    const rollProduct: any = product?.soldByRoll ? null : product?.rollProduct || null
+    const rollRow = (p: { id?: string; name: string; slug?: string }) =>
+        matchPriceRow(volumePricing.rows, { ...p, isSublimated: isSublimadoProduct() })
+    const roll = isUnit || isHilo
         ? null
-        : rollInfo(
-            matchPriceRow(volumePricing.rows, {
-                id: selectedColorVariant?.id || product.id,
-                name: variantName,
-                slug: selectedColorVariant?.slug || product.slug,
-                isSublimated: isSublimadoProduct(),
-            }),
+        : product?.soldByRoll === true
+        ? rollInfo(rollRow({ id: selectedColorVariant?.id || product.id, name: variantName, slug: selectedColorVariant?.slug || product.slug }), volumePricing.settings)
+        : rollProduct
+        ? rollInfo(
+            rollRow({ id: rollProduct.id, name: rollProduct.name, slug: rollProduct.slug }) ||
+                rollRow({ id: selectedColorVariant?.id || product.id, name: variantName, slug: selectedColorVariant?.slug || product.slug }),
             volumePricing.settings
         )
-    const isRollMode = !!roll
-    const cartUnitPrice = activeSalePrice > 0 && activeSalePrice < activeRegularPrice ? activeSalePrice : activeRegularPrice
+        : null
+    const isRollMode = !!roll && (product?.soldByRoll === true || saleMode === "roll")
+    /** Rollo de otro producto: fotos, precio e id del producto de rollo */
+    const linkedRoll = isRollMode && rollProduct ? rollProduct : null
+    const cartUnitPrice = linkedRoll
+        ? (Number(linkedRoll.sale_price) > 0 && Number(linkedRoll.sale_price) < Number(linkedRoll.price) ? Number(linkedRoll.sale_price) : Number(linkedRoll.price) || 0)
+        : activeSalePrice > 0 && activeSalePrice < activeRegularPrice ? activeSalePrice : activeRegularPrice
     const rollQ = isRollMode && roll ? rollQuote(roll, rolls, volumePricing.settings, cartUnitPrice) : null
     /** Metros (o unidades) que se compran: en rollo cerrado, rollos × metros del rollo */
     const purchaseQuantity = rollQ ? rollQ.meters : quantity
@@ -605,21 +614,22 @@ export default function ClientProductView({ product, featuredProducts, initialRe
             : selectedColorVariant
             ? `${product.name} (${selectedColorVariant.name})`
             : product.name
-        const finalName = rollQ && roll ? `${baseName}${ROLL_NAME_SUFFIX}` : baseName
+        const rollBaseName = linkedRoll ? (selectedColorVariant ? `${linkedRoll.name} (${selectedColorVariant.name})` : linkedRoll.name) : baseName
+        const finalName = rollQ && roll ? `${rollBaseName}${ROLL_NAME_SUFFIX}` : baseName
 
         const finalImage = selectedDesign?.isCustom
             ? (product.images[0]?.src || product.image || "/placeholder.svg")
             : (selectedDesign?.design || selectedColorVariant?.image || product.images[0]?.src || product.image || "/placeholder.svg")
 
-        const finalRegularPrice = selectedColorVariant?.price || product.regular_price || product.regularPrice || product.price
-        const finalPrice = activeSalePrice > 0 && activeSalePrice < finalRegularPrice ? activeSalePrice : finalRegularPrice
+        const finalRegularPrice = linkedRoll ? Number(linkedRoll.price) || cartUnitPrice : selectedColorVariant?.price || product.regular_price || product.regularPrice || product.price
+        const finalPrice = linkedRoll ? cartUnitPrice : activeSalePrice > 0 && activeSalePrice < finalRegularPrice ? activeSalePrice : finalRegularPrice
 
         addItem({
-            id: selectedColorVariant?.id || product.id,
+            id: linkedRoll ? linkedRoll.id : selectedColorVariant?.id || product.id,
             name: finalName,
             price: finalPrice,
-            image: finalImage,
-            slug: selectedColorVariant?.slug || product.slug,
+            image: linkedRoll ? linkedRoll.images?.[0]?.src || linkedRoll.image || finalImage : finalImage,
+            slug: linkedRoll ? linkedRoll.slug : selectedColorVariant?.slug || product.slug,
             designName: designName,
             designUrl: selectedDesign?.design,
             isCustom: selectedDesign?.isCustom,
@@ -642,7 +652,9 @@ export default function ClientProductView({ product, featuredProducts, initialRe
         }
     }
 
-    const activeImages = (selectedColorVariant?.images && selectedColorVariant.images.length > 0)
+    const activeImages = linkedRoll?.images?.length
+        ? linkedRoll.images
+        : (selectedColorVariant?.images && selectedColorVariant.images.length > 0)
         ? selectedColorVariant.images
         : (product.images || [])
 
@@ -1263,6 +1275,14 @@ export default function ClientProductView({ product, featuredProducts, initialRe
                                         isSublimated={isSublimadoProduct()}
                                         meters={quantity}
                                         yieldFallback={yieldValueFromSanity}
+                                    />
+                                )}
+                                {roll && rollProduct && (
+                                    <SaleModeToggle
+                                        mode={isRollMode ? "roll" : "meters"}
+                                        onChange={(m) => { setSaleMode(m); setSelectedImageIndex(0) }}
+                                        roll={roll}
+                                        disabled={isDemoProduct}
                                     />
                                 )}
                                 {rollQ && roll ? (

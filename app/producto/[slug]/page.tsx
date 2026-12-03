@@ -283,8 +283,22 @@ export default async function ProductoPage({ params, searchParams }: Props) {
     }))
 
   // Transform data for Client Component
+  // Producto de rollo cerrado ligado a esta tela (o a cualquiera de sus colores): "Por metros | Rollo cerrado"
+  const rollIds = [product.id, product._id, ...(product.colorVariants || []).map((v: any) => v.id)]
+    .filter(Boolean)
+    .map((id: string) => String(id).replace(/^drafts\./, ""))
+  const rollProduct = product.soldByRoll || rollIds.length === 0 ? null : await cachedClient.fetch(groq`
+    *[_type == "product" && soldByRoll == true && !(_id in path("drafts.**")) && count(rollFor[_ref in $ids]) > 0][0]{
+      "id": _id, "name": title, "slug": slug.current, price, "sale_price": coalesce(salePrice, sale_price),
+      "image": images[0].asset->url + "?auto=format&w=800&q=80",
+      "images": images[]{ "src": asset->url + "?auto=format&w=1200&q=80", "id": _key, "thumbnail": asset->url + "?auto=format&w=200&q=70", "alt": alt },
+      stockStatus, stock_status
+    }
+  `, { ids: rollIds }).catch(() => null)
+
   const formattedProduct = {
     ...product,
+    rollProduct: rollProduct ? { ...rollProduct, images: withAlts(rollProduct.images, rollProduct.name) } : null,
     images: withAlts(product.images, product.name),
     ...(product.colorVariants ? {
       colorVariants: product.colorVariants.map((v: any) => ({

@@ -168,6 +168,14 @@ export const product = defineType({
             initialValue: false
         }),
         defineField({
+            name: 'rollFor',
+            title: 'Tela por metros de este rollo',
+            description: 'Elige la tela (o sus colores) que se vende por metros, ej. "Tela Rib Pitillo Blanco". En la página de esa tela aparecerá "Por metros | Rollo cerrado" y, al elegir rollo, se muestran las fotos y el precio de este producto. Basta con un color: sirve para toda la tela.',
+            type: 'array',
+            of: [{ type: 'reference', to: [{ type: 'product' }], options: { disableNew: true } }],
+            hidden: ({ document }) => !document?.soldByRoll,
+        }),
+        defineField({
             name: 'designSelectionEnabled',
             title: 'Habilitar Selección de Diseño (Sublimación)',
             description: 'Activa esta opción para que este producto funcione como Tela Sublimada (el cliente podrá elegir de la galería de diseños o subir su archivo PDF).',
