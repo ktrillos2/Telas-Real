@@ -7,6 +7,8 @@ import ClientProductView from "./ClientProductView"
 import { notFound, permanentRedirect, redirect } from "next/navigation"
 import { findColorGroupConfig, findUnifiedFabricConfig, getUnifiedProductData } from "@/lib/unified-fabrics"
 import { absoluteUrl, breadcrumbJsonLd, cleanSlug, descriptiveAlt, metaDescription, safeDecode, stripHtml, tidyTitle } from "@/lib/seo"
+import { ROLL_FABRIC_PROJECTION, ROLL_LINK_PROJECTION, rollMatchesFabric, type RollFabric } from "@/lib/roll-link"
+import { stegaClean } from "next-sanity"
 import { resolveStoredSlug } from "@/lib/seo-server"
 
 type Props = {
@@ -287,14 +289,25 @@ export default async function ProductoPage({ params, searchParams }: Props) {
   const rollIds = [product.id, product._id, ...(product.colorVariants || []).map((v: any) => v.id)]
     .filter(Boolean)
     .map((id: string) => String(id).replace(/^drafts\./, ""))
-  const rollProduct = product.soldByRoll || rollIds.length === 0 ? null : await cachedClient.fetch(groq`
-    *[_type == "product" && soldByRoll == true && !(_id in path("drafts.**")) && count(rollFor[_ref in $ids]) > 0][0]{
-      "id": _id, "name": title, "slug": slug.current, price, "sale_price": coalesce(salePrice, sale_price),
-      "image": images[0].asset->url + "?auto=format&w=800&q=80",
-      "images": images[]{ "src": asset->url + "?auto=format&w=1200&q=80", "id": _key, "thumbnail": asset->url + "?auto=format&w=200&q=70", "alt": alt },
-      stockStatus, stock_status
-    }
-  `, { ids: rollIds }).catch(() => null)
+  // Rollos publicados y sus filtros (categorías, usos, tonos, palabras o telas a mano): pocos documentos
+  const rollProduct = product.soldByRoll || rollIds.length === 0 ? null : await (async () => {
+    const [rolls, fabrics] = await Promise.all([
+      cachedClient.fetch<any[]>(groq`
+        *[_type == "product" && soldByRoll == true && !(_id in path("drafts.**"))] | order(_createdAt asc){
+          "id": _id, "name": title, "slug": slug.current, price, "sale_price": coalesce(salePrice, sale_price),
+          "image": images[0].asset->url + "?auto=format&w=800&q=80",
+          "images": images[]{ "src": asset->url + "?auto=format&w=1200&q=80", "id": _key, "thumbnail": asset->url + "?auto=format&w=200&q=70", "alt": alt },
+          stockStatus, stock_status,
+          ${ROLL_LINK_PROJECTION}
+        }
+      `),
+      cachedClient.fetch<RollFabric[]>(groq`*[_type == "product" && _id in $ids]${ROLL_FABRIC_PROJECTION}`, { ids: rollIds }),
+    ])
+    const match = (stegaClean(rolls) || []).find((r: any) => (stegaClean(fabrics) || []).some((f: RollFabric) => rollMatchesFabric(r.rollLink, f)))
+    if (!match) return null
+    const { rollLink: _link, ...roll } = match
+    return roll
+  })().catch(() => null)
 
   const formattedProduct = {
     ...product,

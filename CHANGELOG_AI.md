@@ -1,5 +1,10 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-03 — Rollos cerrados: vincular por categoría, uso, tono o nombre
+- Nuevo en Catálogo: "🧻 Rollos cerrados". El "+" crea un producto ya marcado como rollo; el interruptor "Producto de venta por rollo cerrado" ya no aparece en las telas normales.
+- El rollo se vincula a telas con filtros (categorías, usos, tonos, palabras en el nombre) y/o telas elegidas a mano (`rollLink`). Con varios filtros deben cumplirse todos; dentro de un filtro basta con uno. Vista previa en vivo con las telas vinculadas.
+- `rollFor` (lista anterior) se sigue leyendo. Lógica compartida en `lib/roll-link.ts` (ficha del producto y vista previa del admin).
+
 ## 2026-12-03 — Asesor de telas (IA): consultas guardadas y prompt editable
 - Nuevo en el admin: "🤖 Asesor de telas (IA)" con instrucciones editables (system prompt), lista "Lo que NO vendemos" (por defecto tapicería / tapizar muebles), respuesta para esos casos y opción de guardar consultas.
 - Si la pregunta menciona algo de esa lista (tapizar, tapicería, tapizado…), se responde sin IA y sin recomendar telas. La IA también puede marcar "notAvailable" cuando ninguna tela sirve.

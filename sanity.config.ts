@@ -59,6 +59,8 @@ export default defineConfig({
             }
           : t
       ),
+      // "+" en Catálogo → 🧻 Rollos cerrados: producto ya marcado como rollo
+      { id: 'product-roll', title: 'Rollo cerrado', schemaType: 'product', value: { soldByRoll: true, title: 'Rollo ' } },
       // "+ → Colección de Halloween / Madres / Mundial…": colección precargada con textos, colores, fechas y etiqueta
       ...COMMERCIAL_DATES.map((d) => ({
         id: `commercialCollection-${d.id}`,

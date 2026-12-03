@@ -1,5 +1,6 @@
 
 import { defineField, defineType } from 'sanity'
+import { RollMatchesPreview } from '../components/RollMatchesPreview'
 import { colorField, fontField, effectField } from './styleFields'
 import { BADGE_SHAPES } from '../../lib/badge-style'
 import { Tag } from 'lucide-react'
@@ -160,20 +161,56 @@ export const product = defineType({
             type: 'boolean',
             initialValue: false
         }),
+        // Rollos cerrados: se crean desde Catálogo → 🧻 Rollos cerrados (ahí queda activado solo)
         defineField({
             name: 'soldByRoll',
             title: 'Producto de venta por rollo cerrado',
-            description: 'Actívalo en el producto que se vende por rollo (ej. "Rollo Antifluido Blanco"): el cliente elige cuántos rollos y paga desde el precio Mayorista de la lista de precios por volumen, mejorando con más rollos. Las telas normales siguen por metros. El producto debe coincidir con una referencia de Catálogo → Precios por volumen (por nombre o en "Productos asignados a mano"); los kilos del rollo se ponen en esa referencia o en la Configuración.',
             type: 'boolean',
-            initialValue: false
+            initialValue: false,
+            hidden: true,
         }),
         defineField({
+            name: 'rollLink',
+            title: '🧻 Telas por metros de este rollo',
+            description: 'En la página de las telas que coincidan aparecerá "Metros | Rollo" y, al elegir rollo, se muestran las fotos y el precio de este producto. Entre filtros distintos deben cumplirse todos (ej. categoría Rib Y tono Claros); dentro de un mismo filtro basta con uno. Las telas elegidas a mano se vinculan siempre.',
+            type: 'object',
+            hidden: ({ document }) => !document?.soldByRoll,
+            options: { collapsible: false },
+            fields: [
+                defineField({ name: 'categories', title: 'Categorías', type: 'array', of: [{ type: 'reference', to: [{ type: 'category' }], options: { disableNew: true } }] }),
+                defineField({ name: 'usages', title: 'Usos', type: 'array', of: [{ type: 'reference', to: [{ type: 'usage' }], options: { disableNew: true } }] }),
+                defineField({ name: 'tones', title: 'Tonos', type: 'array', of: [{ type: 'reference', to: [{ type: 'tone' }], options: { disableNew: true } }] }),
+                defineField({
+                    name: 'keywords',
+                    title: 'Palabras en el nombre',
+                    type: 'array',
+                    of: [{ type: 'string' }],
+                    options: { layout: 'tags' },
+                    description: 'Ej: "rib pitillo". La tela debe tener todas las palabras de alguna de las etiquetas.',
+                }),
+                defineField({
+                    name: 'products',
+                    title: 'Telas elegidas a mano',
+                    type: 'array',
+                    of: [{ type: 'reference', to: [{ type: 'product' }], options: { disableNew: true, filter: 'soldByRoll != true' } }],
+                }),
+                defineField({
+                    name: 'matches',
+                    title: 'Telas vinculadas',
+                    type: 'string',
+                    readOnly: true,
+                    components: { input: RollMatchesPreview },
+                }),
+            ],
+        }),
+        // Campo anterior (lista a mano): se sigue leyendo para no perder vínculos ya hechos
+        defineField({
             name: 'rollFor',
-            title: 'Tela por metros de este rollo',
-            description: 'Elige la tela (o sus colores) que se vende por metros, ej. "Tela Rib Pitillo Blanco". En la página de esa tela aparecerá "Por metros | Rollo cerrado" y, al elegir rollo, se muestran las fotos y el precio de este producto. Basta con un color: sirve para toda la tela.',
+            title: 'Tela por metros de este rollo (anterior)',
             type: 'array',
             of: [{ type: 'reference', to: [{ type: 'product' }], options: { disableNew: true } }],
-            hidden: ({ document }) => !document?.soldByRoll,
+            hidden: ({ document }) => !document?.soldByRoll || !(document as any)?.rollFor?.length,
+            description: 'Vínculos hechos antes. Puedes pasarlos a "Telas elegidas a mano" y vaciar esta lista.',
         }),
         defineField({
             name: 'designSelectionEnabled',

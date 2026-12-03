@@ -276,6 +276,16 @@ export const structure: StructureResolver = (S, context) =>
                 .title('Productos (Todos)')
                 .child(S.documentTypeList('product').title('Todos los Productos')),
 
+              // Rollos cerrados: producto aparte vinculado a telas por categoría, uso, tono, nombre o a mano
+              S.listItem()
+                .title('🧻 Rollos cerrados')
+                .child(
+                  S.documentTypeList('product')
+                    .title('Rollos cerrados')
+                    .filter('_type == "product" && soldByRoll == true')
+                    .initialValueTemplates([S.initialValueTemplateItem('product-roll')])
+                ),
+
               S.listItem()
                 .title('Telas Sublimadas')
                 .child(
