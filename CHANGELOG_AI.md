@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-03 — Imágenes de diseños más livianas
+- Diseño grande: 1600 px q90 → 1200 px q82 (≈ la mitad de peso, se ve igual en pantalla). Miniaturas de la galería q85 → q78. La miniatura del carrito ya no carga el diseño grande (300 px). Medido: diseño pesado 446 KB → 227 KB; miniatura 60 KB → ~50 KB.
+
 ## 2026-12-03 — Edición Masiva: aplicar a una colección
 - Selector "Aplicar a una colección" en Edición Masiva: selecciona las telas de la colección (ej. Telas para Navidad: 55 telas) y, con la casilla marcada, pone la misma etiqueta, fechas y estilo en sus diseños (75), sin importar la tela.
 

@@ -59,8 +59,8 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
             _id,
             name,
             // Vista grande, carrito y pedido en alta resolución; la galería usa una miniatura nítida
-            "imageUrl": image.asset->url + "?auto=format&w=1600&q=90",
-            "thumbUrl": image.asset->url + "?auto=format&w=420&h=420&fit=crop&q=85",
+            "imageUrl": image.asset->url + "?auto=format&w=1200&q=82",
+            "thumbUrl": image.asset->url + "?auto=format&w=420&h=420&fit=crop&q=78",
             category,
             subcategory,
             ${ACTIVE_BADGE_PROJECTION}
@@ -202,8 +202,8 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
     client
       .fetch(
         groq`*[_type == "imagenSublimada" && _id == $id && isActive != false && !(_id in path("drafts.**"))][0]{
-          _id, name, "imageUrl": image.asset->url + "?auto=format&w=1600&q=90",
-          "thumbUrl": image.asset->url + "?auto=format&w=420&h=420&fit=crop&q=85", category, subcategory, ${ACTIVE_BADGE_PROJECTION}
+          _id, name, "imageUrl": image.asset->url + "?auto=format&w=1200&q=82",
+          "thumbUrl": image.asset->url + "?auto=format&w=420&h=420&fit=crop&q=78", category, subcategory, ${ACTIVE_BADGE_PROJECTION}
         }`,
         { id: initialDesignId }
       )

@@ -137,8 +137,8 @@ export function SublimacionWizard({
             _id,
             name,
             // Alta resolución para la vista previa y el pedido; miniatura nítida para la galería
-            "imageUrl": image.asset->url + "?auto=format&w=1600&q=90",
-            "thumbUrl": image.asset->url + "?auto=format&w=360&h=360&fit=crop&q=85",
+            "imageUrl": image.asset->url + "?auto=format&w=1200&q=82",
+            "thumbUrl": image.asset->url + "?auto=format&w=360&h=360&fit=crop&q=78",
             category,
             subcategory,
             ${ACTIVE_BADGE_PROJECTION}

@@ -167,6 +167,10 @@ function ColorSwatchItem({
     )
 }
 
+/** Versión pequeña de una imagen de Sanity (para miniaturas del carrito) */
+const cartThumb = (url?: string) =>
+    url && url.includes("cdn.sanity.io") ? `${url.split("?")[0]}?auto=format&w=300&h=300&fit=crop&q=75` : url
+
 export default function ClientProductView({ product, featuredProducts, initialReviews = [], initialDesignId }: ProductProps) {
     const isDemoProduct = Boolean(product?.isDemo || product?.id === 'satin-colores-prueba' || product?.slug === 'satin-colores-prueba' || product?.isPurchasable === false);
     const [activeDetailTab, setActiveDetailTab] = useState<string>("spec-sheet");
@@ -619,7 +623,8 @@ export default function ClientProductView({ product, featuredProducts, initialRe
 
         const finalImage = selectedDesign?.isCustom
             ? (product.images[0]?.src || product.image || "/placeholder.svg")
-            : (selectedDesign?.design || selectedColorVariant?.image || product.images[0]?.src || product.image || "/placeholder.svg")
+            // Miniatura del carrito: versión liviana del diseño (la grande pesa hasta ~450 KB)
+            : (cartThumb(selectedDesign?.design) || selectedColorVariant?.image || product.images[0]?.src || product.image || "/placeholder.svg")
 
         const finalRegularPrice = linkedRoll ? Number(linkedRoll.price) || cartUnitPrice : selectedColorVariant?.price || product.regular_price || product.regularPrice || product.price
         const finalPrice = linkedRoll ? cartUnitPrice : activeSalePrice > 0 && activeSalePrice < finalRegularPrice ? activeSalePrice : finalRegularPrice
