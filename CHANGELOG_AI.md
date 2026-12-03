@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-03 — Edición Masiva: aplicar a una colección
+- Selector "Aplicar a una colección" en Edición Masiva: selecciona las telas de la colección (ej. Telas para Navidad: 55 telas) y, con la casilla marcada, pone la misma etiqueta, fechas y estilo en sus diseños (75), sin importar la tela.
+
 ## 2026-12-03 — Etiquetas por diseño sin importar la tela
 - Diseños sublimados con etiqueta propia (texto, fechas desde/hasta y estilo). Se pone en masa en la herramienta "Diseños Sublimados" → "Etiqueta de los diseños" (`DesignBadgePanel`), o una por una en Imágenes Sublimadas → "Etiqueta del diseño". Sale sobre la miniatura del diseño en todas las telas sublimadas (`design-selector`), en el asistente de sublimación y en las tarjetas de las colecciones (`components/design-badge.tsx`).
 

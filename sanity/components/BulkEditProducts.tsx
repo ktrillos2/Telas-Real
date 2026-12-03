@@ -59,6 +59,29 @@ export function BulkEditProducts() {
   const [newVariantLine, setNewVariantLine] = useState<string>('');
   
   const [isUpdating, setIsUpdating] = useState(false);
+  // Colección comercial: selecciona sus telas y (opcional) pone la etiqueta también en sus diseños
+  const [collections, setCollections] = useState<Array<{ _id: string; title?: string; isActive?: boolean; productIds: string[]; designIds: string[] }>>([]);
+  const [collectionId, setCollectionId] = useState('');
+  const [tagCollectionDesigns, setTagCollectionDesigns] = useState(true);
+  const activeCollection = collections.find((c) => c._id === collectionId) || null;
+
+  useEffect(() => {
+    client
+      .fetch(`*[_type == "commercialCollection" && !(_id in path("drafts.**"))] | order(title asc){
+        _id, title, isActive,
+        "productIds": array::unique(items[defined(product._ref)].product._ref),
+        "designIds": array::unique(items[kind == "design" && defined(design._ref)].design._ref
+          + *[_type == "imagenSublimada" && isActive != false && count(tags[@ in coalesce(^.designTags, [])]) > 0]._id)
+      }`)
+      .then((list: any[]) => setCollections((list || []).map((c) => ({ ...c, productIds: (c.productIds || []).filter(Boolean), designIds: (c.designIds || []).filter(Boolean).map((id: string) => id.replace('drafts.', '')) }))))
+      .catch((e: any) => console.error('No se pudieron cargar las colecciones', e));
+  }, [client]);
+
+  const chooseCollection = (id: string) => {
+    setCollectionId(id);
+    const c = collections.find((x) => x._id === id);
+    setSelectedProducts(c ? Array.from(new Set(c.productIds.map((pid) => pid.replace('drafts.', '')))) : []);
+  };
 
   const fetchProducts = async () => {
     try {
@@ -114,7 +137,9 @@ export function BulkEditProducts() {
   }, [client]);
 
   const handleBulkUpdate = async () => {
-    if (selectedProducts.length === 0) return;
+    const designIds = activeCollection && tagCollectionDesigns ? activeCollection.designIds : [];
+    const badgeChange = newBadge !== '' || !!newBadgeStart || !!newBadgeEnd || clearBadgeDates || badgeStyleMode !== 'keep';
+    if (selectedProducts.length === 0 && !(designIds.length && badgeChange)) return;
     
     // Validate if any field is going to be updated
     if (!newPrice && !newSalePrice && newBadge === '' && !newBadgeStart && !newBadgeEnd && !clearBadgeDates && badgeStyleMode === 'keep' && newOfferText.trim() === '' && !newStockStatus && !newPricePerKilo && newRendimiento === '' && newVariantLine.trim() === '') {
@@ -122,7 +147,7 @@ export function BulkEditProducts() {
       return;
     }
 
-    const confirmMessage = `ATENCIÓN: Estás a punto de modificar masivamente ${selectedProducts.length} producto(s).\n\nEsta acción NO es reversible. ¿Estás absolutamente seguro de que deseas continuar?`;
+    const confirmMessage = `ATENCIÓN: Estás a punto de modificar masivamente ${selectedProducts.length} producto(s)${designIds.length && badgeChange ? ` y la etiqueta de ${designIds.length} diseño(s) de la colección` : ''}.\n\nEsta acción NO es reversible. ¿Estás absolutamente seguro de que deseas continuar?`;
     
     if (!window.confirm(confirmMessage)) {
       return;
@@ -131,7 +156,7 @@ export function BulkEditProducts() {
     setIsUpdating(true);
     try {
       // Find out which documents actually exist before patching to avoid "document not found" errors
-      const allIdsToCheck = selectedProducts.flatMap(id => [id, `drafts.${id}`]);
+      const allIdsToCheck = [...selectedProducts, ...(badgeChange ? designIds : [])].flatMap(id => [id, `drafts.${id}`]);
       const existingDocs = await client.fetch(`*[_id in $ids]._id`, { ids: allIdsToCheck });
       
       const tx = client.transaction();
@@ -188,6 +213,33 @@ export function BulkEditProducts() {
         if (existingDocs.includes(`drafts.${id}`)) apply(`drafts.${id}`);
       });
 
+      // Diseños de la colección: misma etiqueta, fechas y estilo (sale sobre el diseño en cualquier tela)
+      if (badgeChange) {
+        designIds.forEach((id) => {
+          const d: any = {};
+          if (newBadge !== '') d.badge = newBadge === 'CLEAR' ? null : newBadge;
+          if (clearBadgeDates) { d.badgeStartDate = null; d.badgeEndDate = null; }
+          else {
+            if (newBadgeStart) d.badgeStartDate = new Date(newBadgeStart).toISOString();
+            if (newBadgeEnd) d.badgeEndDate = new Date(newBadgeEnd).toISOString();
+          }
+          if (badgeStyleMode === 'set') {
+            const st = badgeStyleDraft;
+            d.badgeStyle = { bgColor: st.bgColor, textColor: st.textColor, font: st.font, effect: st.effect, ...(st.effect === 'neon' || st.effect === 'highlight' ? { effectColor: st.effectColor } : {}), shape: st.shape };
+          }
+          const applyD = (docId: string) =>
+            tx.patch(docId, (p) => {
+              const sets = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== null));
+              const unsets = Object.keys(d).filter((k) => d[k] === null);
+              let q = Object.keys(sets).length ? p.set(sets) : p;
+              if (unsets.length) q = q.unset(unsets);
+              return badgeStyleMode === 'reset' ? q.unset(['badgeStyle']) : q;
+            });
+          if (existingDocs.includes(id)) applyD(id);
+          if (existingDocs.includes(`drafts.${id}`)) applyD(`drafts.${id}`);
+        });
+      }
+
       await tx.commit();
       
       // Clear selections and inputs
@@ -205,7 +257,8 @@ export function BulkEditProducts() {
       setNewStockStatus('');
       setNewVariantLine('');
       
-      alert(`Se actualizaron ${selectedProducts.length} producto(s) exitosamente.`);
+      alert(`Se actualizaron ${selectedProducts.length} producto(s)${designIds.length && badgeChange ? ` y ${designIds.length} diseño(s) de la colección` : ''} exitosamente.`);
+      setCollectionId('');
       
       // Refresh list
       fetchProducts();
@@ -264,6 +317,34 @@ export function BulkEditProducts() {
           <p style={{ color: '#6b7280', fontSize: '0.875rem', marginBottom: '20px' }}>
             Los valores que ingreses aquí reemplazarán los valores actuales en los productos seleccionados. Deja en blanco lo que NO quieras modificar. (Para borrar insignias escribe "CLEAR").
           </p>
+
+          {/* Elegir una colección (Navidad, Halloween…): selecciona sus telas y pone la etiqueta también en sus diseños */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px', padding: '12px 14px', margin: '0 0 20px', borderRadius: '8px', background: '#f0f9ff', border: '1px solid #bae6fd' }}>
+            <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#0c4a6e', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Tag size={14} /> Aplicar a una colección
+            </label>
+            <select
+              value={collectionId}
+              onChange={(e) => chooseCollection(e.target.value)}
+              style={{ minWidth: '260px', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db', color: '#111827', background: 'white' }}
+            >
+              <option value="">Elegir colección…</option>
+              {collections.map((c) => (
+                <option key={c._id} value={c._id}>
+                  {c.title || 'Sin nombre'} ({c.productIds.length} telas · {c.designIds.length} diseños){c.isActive === false ? ' · inactiva' : ''}
+                </option>
+              ))}
+            </select>
+            {activeCollection && (
+              <>
+                <span style={{ fontSize: '0.8rem', color: '#0c4a6e' }}>Se seleccionaron sus {activeCollection.productIds.length} telas en el listado.</span>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: '#0c4a6e', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={tagCollectionDesigns} onChange={(e) => setTagCollectionDesigns(e.target.checked)} />
+                  Poner la etiqueta también en sus {activeCollection.designIds.length} diseños (sin importar la tela)
+                </label>
+              </>
+            )}
+          </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '20px' }}>
             <div>
