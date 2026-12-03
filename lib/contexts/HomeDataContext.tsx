@@ -33,6 +33,8 @@ interface ServicioItem {
     titulo: string
     descripcion: string
     icon: string
+    /** Enlace del servicio (página de la web o URL externa) */
+    link?: string
 }
 
 interface ServiciosEspecialesData {
@@ -123,7 +125,8 @@ export function HomeDataProvider({ children }: { children: React.ReactNode }) {
                         services[] {
                             "titulo": title,
                             "descripcion": description,
-                            icon
+                            icon,
+                            link
                         }
                     },
                     "header": *[_type == "header"][0] {

@@ -37,6 +37,12 @@ export const homeServices = defineType({
                             rows: 2,
                         }),
                         defineField({
+                            name: 'link',
+                            title: 'Enlace (opcional)',
+                            description: 'A dónde lleva al hacer clic. Una página de la web (ej. /personalizado, /politica-de-envios) o una URL completa (ej. https://wa.me/573159021516). Vacío = el enlace de siempre según el ícono: Tijeras → /calculadora, Camión → /politica-de-envios, Paleta → WhatsApp, Destellos → /personalizado.',
+                            type: 'string',
+                        }),
+                        defineField({
                             name: 'icon',
                             title: 'Icono',
                             type: 'string',
@@ -58,7 +64,7 @@ export const homeServices = defineType({
         select: {
             title: 'title',
         },
-        prepare(selection) {
+        prepare(selection: any) {
             return {
                 title: 'Servicios Especiales',
                 subtitle: selection.title

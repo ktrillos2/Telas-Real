@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-03 — Servicios del inicio con enlace
+- La franja de servicios (Corte a medida, Envíos, Asesoría, Telas personalizadas) ahora es clicable. Campo "Enlace (opcional)" en Página de Inicio → Servicios Especiales; vacío usa el enlace por defecto del ícono: /calculadora, /politica-de-envios, WhatsApp 315 902 1516 y /personalizado.
+
 ## 2026-12-03 — Rollo ligado a la tela: "Por metros | Rollo cerrado"
 - Nuevo campo en el producto de rollo: "Tela por metros de este rollo" (basta un color). En la página de esa tela aparece "Por metros | Rollo cerrado"; al elegir rollo se muestran las fotos del producto de rollo y el carrito lleva ese producto (con el color elegido), su precio y los rangos de la lista de precios por volumen.
 
