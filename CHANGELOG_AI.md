@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-03 — Rollo cerrado solo en productos aparte
+- La venta por rollo ya no sale en las telas normales (vuelven a solo metros). Nuevo campo en Productos: "Producto de venta por rollo cerrado"; en esos productos la ficha muestra directamente el selector de rollos con los rangos Mayorista → Alto volumen → Premium. El producto toma los precios de su referencia en Precios por volumen (por nombre o en "Productos asignados a mano").
+
 ## 2026-12-03 — Aviso de precio preferencial sin metros
 - El aviso de la ficha ya no dice "(unos N m de esta tela)": queda "Recuerda: si llevas más de 25 kilos, el precio cambia y tienes un precio preferencial." (texto por defecto en `lib/volume-pricing.ts` y en el admin).
 

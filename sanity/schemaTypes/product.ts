@@ -161,6 +161,13 @@ export const product = defineType({
             initialValue: false
         }),
         defineField({
+            name: 'soldByRoll',
+            title: 'Producto de venta por rollo cerrado',
+            description: 'Actívalo en el producto que se vende por rollo (ej. "Rollo Antifluido Blanco"): el cliente elige cuántos rollos y paga desde el precio Mayorista de la lista de precios por volumen, mejorando con más rollos. Las telas normales siguen por metros. El producto debe coincidir con una referencia de Catálogo → Precios por volumen (por nombre o en "Productos asignados a mano"); los kilos del rollo se ponen en esa referencia o en la Configuración.',
+            type: 'boolean',
+            initialValue: false
+        }),
+        defineField({
             name: 'designSelectionEnabled',
             title: 'Habilitar Selección de Diseño (Sublimación)',
             description: 'Activa esta opción para que este producto funcione como Tela Sublimada (el cliente podrá elegir de la galería de diseños o subir su archivo PDF).',

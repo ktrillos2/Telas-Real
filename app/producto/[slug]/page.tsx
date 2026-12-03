@@ -69,6 +69,7 @@ async function getProduct(slug: string, colorQuery?: string) {
             "short_description": coalesce(descriptionShort, short_description),
             
             "designSelectionEnabled": designSelectionEnabled,
+            soldByRoll,
             "designCategory": coalesce(customDesignCategory, designCategory),
             seoTitle,
             seoDescription,

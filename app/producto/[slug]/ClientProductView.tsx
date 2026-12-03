@@ -10,7 +10,7 @@ import { ProductReviews } from "@/components/product-reviews"
 import { ProductCard } from "@/components/product-card"
 import { DesignSelector } from "@/components/design-selector"
 import { VolumePriceTable } from "@/components/volume-price-table"
-import { RollPurchase, SaleModeToggle, type SaleMode } from "@/components/roll-purchase"
+import { RollPurchase } from "@/components/roll-purchase"
 import { useVolumePricing } from "@/lib/hooks/use-volume-pricing"
 import { matchPriceRow, rollInfo, rollQuote, ROLL_NAME_SUFFIX } from "@/lib/volume-pricing"
 import { EventTagBadge } from "@/components/event-tag-badge"
@@ -175,8 +175,7 @@ export default function ClientProductView({ product, featuredProducts, initialRe
         ? initialReviews.reduce((acc: number, r: any) => acc + (r.rating || 5), 0) / reviewsCount
         : 5.0;
     const [quantity, setQuantity] = useState(1)
-    // Venta por rollo cerrado: "Por metros" o "Rollo cerrado" y cuántos rollos
-    const [saleMode, setSaleMode] = useState<SaleMode>("meters")
+    // Venta por rollo cerrado (solo productos marcados "Producto de venta por rollo cerrado"): cuántos rollos
     const [rolls, setRolls] = useState(1)
     const [selectedImageIndex, setSelectedImageIndex] = useState(0)
     const mobileSliderRef = useRef<HTMLDivElement>(null)
@@ -459,7 +458,7 @@ export default function ClientProductView({ product, featuredProducts, initialRe
     // Rollo cerrado (lista de precios por volumen): se cobra desde el 2º precio y mejora con más rollos
     const volumePricing = useVolumePricing()
     const variantName = selectedColorVariant ? `${product.name} (${selectedColorVariant.name})` : product.name
-    const roll = isUnit || isHilo
+    const roll = isUnit || isHilo || product?.soldByRoll !== true
         ? null
         : rollInfo(
             matchPriceRow(volumePricing.rows, {
@@ -470,7 +469,7 @@ export default function ClientProductView({ product, featuredProducts, initialRe
             }),
             volumePricing.settings
         )
-    const isRollMode = saleMode === "roll" && !!roll
+    const isRollMode = !!roll
     const cartUnitPrice = activeSalePrice > 0 && activeSalePrice < activeRegularPrice ? activeSalePrice : activeRegularPrice
     const rollQ = isRollMode && roll ? rollQuote(roll, rolls, volumePricing.settings, cartUnitPrice) : null
     /** Metros (o unidades) que se compran: en rollo cerrado, rollos × metros del rollo */
@@ -1264,14 +1263,6 @@ export default function ClientProductView({ product, featuredProducts, initialRe
                                         isSublimated={isSublimadoProduct()}
                                         meters={quantity}
                                         yieldFallback={yieldValueFromSanity}
-                                    />
-                                )}
-                                {roll && (
-                                    <SaleModeToggle
-                                        mode={isRollMode ? "roll" : "meters"}
-                                        onChange={setSaleMode}
-                                        roll={roll}
-                                        disabled={!isCurrentVariantInStock || isDemoProduct}
                                     />
                                 )}
                                 {rollQ && roll ? (
