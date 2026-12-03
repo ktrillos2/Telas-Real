@@ -54,10 +54,14 @@ import { whatsappLead } from './whatsappLead'
 import { abandonedCartSettings } from './abandonedCartSettings'
 import { priceListItem, volumePricingSettings } from './priceListItem'
 import { storeSettings } from './storeSettings'
+import { aiAdvisorSettings } from './aiAdvisorSettings'
+import { aiSearchLog } from './aiSearchLog'
 
 export const schema: { types: SchemaTypeDefinition[] } = {
   types: [
     storeSettings,
+    aiAdvisorSettings,
+    aiSearchLog,
     priceListItem,
     volumePricingSettings,
     abandonedCartSettings,

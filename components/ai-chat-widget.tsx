@@ -74,7 +74,7 @@ export function AiChatWidget() {
       const res = await fetch("/api/ai-search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: text, history }),
+        body: JSON.stringify({ query: text, history, page: window.location.pathname }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data?.error || "No pude responder en este momento.")

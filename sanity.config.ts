@@ -29,7 +29,7 @@ import { COMMERCIAL_DATES, nextSeasonDates } from './lib/commercial-dates'
 
 // Documentos únicos del admin (los .documentId(...) de sanity/structure.ts)
 const SINGLETON_IDS = new Set([
-  'abandonedCartSettings', 'benefitEvent', 'calculadoraSettings', 'conocenos-page', 'empresasPage', 'eventConfig',
+  'abandonedCartSettings', 'aiAdvisorSettings', 'benefitEvent', 'calculadoraSettings', 'conocenos-page', 'empresasPage', 'eventConfig',
   'fabricSettings', 'footer', 'globalSettings', 'header', 'homeBanners', 'homeConocenos', 'homeServices', 'homeStore',
   'personalizadoCTA', 'personalizadoFeatures', 'personalizadoHero', 'personalizadoInfo', 'personalizadoRequirements',
   'popupConfig', 'storeSettings', 'volumePricingSettings', 'whatsappMessages', 'whatsappSettings',

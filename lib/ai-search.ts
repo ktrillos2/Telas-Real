@@ -3,6 +3,8 @@ import { ACTIVE_PROMOTION_QUERY, effectiveSalePrice } from "@/lib/promotions"
 import { cachedClient } from "@/sanity/lib/client"
 import { findUnifiedFabricConfig } from "@/lib/unified-fabrics"
 import { productPublicPath } from "@/lib/product-url"
+import { stegaClean } from "next-sanity"
+import { DEFAULT_ADVISOR_INSTRUCTIONS, DEFAULT_NOT_AVAILABLE, DEFAULT_NOT_AVAILABLE_ANSWER } from "@/lib/ai-advisor-defaults"
 
 /**
  * Buscador con IA (Groq). La IA solo interpreta lo que pide el cliente y elige entre las telas
@@ -33,7 +35,50 @@ export interface AiSearchResult {
   searchTerm?: string
   /** Interpretación cuando la búsqueda es ambigua o tiene errores ("Creo que quisiste decir…") */
   didYouMean?: string
+  /** El cliente pidió algo que no vendemos (lista "Lo que NO vendemos" del admin) */
+  notAvailable?: boolean
   source: "ai" | "fallback"
+  /** Respuesta repetida desde la caché (no gastó tokens) */
+  fromCache?: boolean
+}
+
+// ---------------------------------------------------------------------------------------------
+// Configuración editable en Sanity → Asesor de telas (IA)
+// ---------------------------------------------------------------------------------------------
+export interface AdvisorSettings {
+  instructions: string
+  notAvailable: string[]
+  notAvailableAnswer: string
+  saveQueries: boolean
+  rev: string
+}
+
+export async function getAdvisorSettings(): Promise<AdvisorSettings> {
+  const raw = await cachedClient
+    .fetch<any>(groq`*[_id == "aiAdvisorSettings"][0]{ instructions, notAvailable, notAvailableAnswer, saveQueries, _rev }`)
+    .catch(() => null)
+  const d: any = stegaClean(raw) || {}
+  return {
+    instructions: String(d.instructions || "").trim() || DEFAULT_ADVISOR_INSTRUCTIONS,
+    notAvailable: (Array.isArray(d.notAvailable) ? d.notAvailable : DEFAULT_NOT_AVAILABLE).map((t: unknown) => String(t || "").trim()).filter(Boolean),
+    notAvailableAnswer: String(d.notAvailableAnswer || "").trim() || DEFAULT_NOT_AVAILABLE_ANSWER,
+    saveQueries: d.saveQueries !== false,
+    rev: String(d._rev || ""),
+  }
+}
+
+/** Raíz simple para comparar "tapizar", "tapicería", "tapizado"… (5 letras, z = c) */
+const stem = (w: string) => w.replace(/z/g, "c").slice(0, 5)
+const sameRoot = (a: string, b: string) => a === b || (a.length >= 5 && b.length >= 5 && stem(a) === stem(b))
+
+/** ¿La pregunta menciona algo de la lista "Lo que NO vendemos"? Devuelve el término o "". */
+export function matchNotAvailable(query: string, terms: string[]): string {
+  const qWords = norm(query).split(/[^a-z0-9ñ]+/).filter(Boolean)
+  for (const term of terms) {
+    const tWords = norm(term).split(/[^a-z0-9ñ]+/).filter((w) => w.length > 2)
+    if (tWords.length && tWords.every((tw) => qWords.some((qw) => sameRoot(qw, tw)))) return term
+  }
+  return ""
 }
 
 interface Family {
@@ -140,21 +185,25 @@ function catalogForPrompt(families: Family[]): string {
     .join("\n")
 }
 
-const SYSTEM_PROMPT = `Eres el asesor experto de Telas Real, tienda de telas por metro en Colombia. Tu trabajo es SIEMPRE ayudar al cliente a encontrar una tela del catálogo.
-Recibes la pregunta del cliente y el catálogo de telas disponibles (numeradas).
+/** Formato técnico de la respuesta: fijo en código para que el admin no pueda romperlo. */
+const RESPONSE_FORMAT = `Recibes la pregunta del cliente y el catálogo de telas disponibles (numeradas).
 Responde SOLO con un JSON válido con esta forma:
-{"answer": "texto", "picks": [números], "colors": ["color"], "searchTerm": "palabra", "didYouMean": "texto o vacío", "offTopic": false}
-Reglas:
-- Todo lo relacionado con coser, confeccionar, manualidades, emprendimientos textiles, ropa, uniformes, disfraces, accesorios, mascotas o decoración del hogar (cojines, cortinas, manteles, cobijas, fundas, cubrelechos, tapetes) ES sobre telas: recomienda siempre.
-- Guía rápida: decoración/hogar (cojines, cortinas, manteles) → telas de cuerpo, poca o nula elasticidad, buen gramaje (lino, jacquard, satín, plush, piel de conejo, antifluido). Pijamas y cobijas → suaves (brush, piel de conejo, suavetina, plush). Deportivo y vestidos de baño → licras con elasticidad alta. Uniformes → antifluido, granito, telas rígidas. Vestidos y blusas → crepe, satín, rib, lino. Si quieren estampados o diseños → telas sublimadas.
+{"answer": "texto", "picks": [números], "colors": ["color"], "searchTerm": "palabra", "didYouMean": "texto o vacío", "offTopic": false, "notAvailable": false}
 - "picks": de 3 a 6 números del catálogo, de la más a la menos recomendada. Solo números que existan.
-- Si la búsqueda es ambigua, muy corta o tiene errores de escritura, NO digas que no sabes: escribe en "didYouMean" lo que crees que quiso decir (ej. "telas para cojines decorativos") y recomienda igual. Si es clara, "didYouMean": "".
+- Si la búsqueda es ambigua, muy corta o tiene errores de escritura, escribe en "didYouMean" lo que crees que quiso decir (ej. "telas para cojines decorativos") y recomienda igual. Si es clara, "didYouMean": "".
 - "offTopic": true solo si no tiene NADA que ver con telas o costura (ej. el clima). Aun así recomienda 3 telas populares y en "answer" invítalo amablemente a contarte qué quiere confeccionar.
+- "notAvailable": true si el cliente pide algo que NO vendemos (lista de abajo) o si ninguna tela del catálogo sirve de verdad para ese uso. En ese caso "picks": [], "searchTerm": "" y en "answer" dilo con amabilidad, sin recomendar otra tela.
 - "colors": colores que pidió el cliente (ej. "rojo", "azul cielo"); [] si no pidió color.
-- "answer": máximo 2 frases cortas en español de Colombia, tono cercano y vendedor. Explica por qué esas telas sirven (tacto, elasticidad, uso). Nunca respondas solo "solo puedo ayudarte con telas". No inventes precios, telas ni datos que no estén en el catálogo.
 - "searchTerm": 1 a 3 palabras para buscar en la tienda (ej. "lino").`
 
-async function callGroq(query: string, catalog: string, history: string[] = []): Promise<any> {
+function buildSystemPrompt(settings: AdvisorSettings): string {
+  const notAvailable = settings.notAvailable.length
+    ? `\n\nNO VENDEMOS / NO RECOMENDAR (responde "notAvailable": true): ${settings.notAvailable.join(", ")}.\nRespuesta base en ese caso: "${settings.notAvailableAnswer}"`
+    : `\n\nSi ninguna tela sirve, respuesta base: "${settings.notAvailableAnswer}"`
+  return `${settings.instructions}${notAvailable}\n\n${RESPONSE_FORMAT}`
+}
+
+async function callGroq(query: string, catalog: string, history: string[] = [], systemPrompt: string): Promise<any> {
   const apiKey = process.env.GROQ_API_KEY
   if (!apiKey) throw new Error("GROQ_API_KEY no configurada")
   const model = process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL
@@ -165,7 +214,7 @@ async function callGroq(query: string, catalog: string, history: string[] = []):
     max_completion_tokens: 700,
     response_format: { type: "json_object" },
     messages: [
-      { role: "system", content: SYSTEM_PROMPT },
+      { role: "system", content: systemPrompt },
       {
         role: "user",
         content: `CATÁLOGO:\n${catalog}\n\n${history.length ? `MENSAJES ANTERIORES DEL CLIENTE (contexto): ${history.join(" | ")}\n` : ""}CLIENTE: ${query}`,
@@ -294,9 +343,16 @@ export async function aiSearch(rawQuery: string, rawHistory: string[] = []): Pro
     .map((h) => String(h || "").replace(/\s+/g, " ").trim().slice(0, 200))
     .filter(Boolean)
     .slice(-3)
-  const cacheKey = norm([...history, query].join(" || ")).replace(/[^a-z0-9ñ| ]/g, "")
+  const settings = await getAdvisorSettings()
+  // Al cambiar la configuración en el admin (_rev) las respuestas guardadas dejan de valer
+  const cacheKey = settings.rev + "::" + norm([...history, query].join(" || ")).replace(/[^a-z0-9ñ| ]/g, "")
   const cached = answerCache.get(cacheKey)
-  if (cached && Date.now() - cached.at < ANSWER_TTL) return cached.result
+  if (cached && Date.now() - cached.at < ANSWER_TTL) return { ...cached.result, fromCache: true }
+
+  // Lo que no vendemos (ej. tapicería): se responde sin IA y sin recomendar otra tela
+  if (matchNotAvailable(query, settings.notAvailable)) {
+    return { answer: settings.notAvailableAnswer, products: [], notAvailable: true, source: "ai" }
+  }
 
   const families = await getCatalog()
   let result: AiSearchResult
@@ -310,9 +366,20 @@ export async function aiSearch(rawQuery: string, rawHistory: string[] = []): Pro
   }
 
   try {
-    const ai = await callGroq(query, catalogForPrompt(families), history)
+    const ai = await callGroq(query, catalogForPrompt(families), history, buildSystemPrompt(settings))
     const aiPicks = (Array.isArray(ai?.picks) ? ai.picks : []).map(Number).filter((n: number) => Number.isInteger(n) && n >= 1 && n <= families.length)
     const aiColors = (Array.isArray(ai?.colors) ? ai.colors : []).map(String).slice(0, 4)
+    if (ai?.notAvailable === true) {
+      result = {
+        answer: String(ai?.answer || "").trim().slice(0, 400) || settings.notAvailableAnswer,
+        products: [],
+        notAvailable: true,
+        source: "ai",
+      }
+      if (answerCache.size >= MAX_CACHE) answerCache.delete(answerCache.keys().next().value as string)
+      answerCache.set(cacheKey, { at: Date.now(), result })
+      return result
+    }
     const filled = ensurePicks(aiPicks, [...history, query].join(" "))
     const didYouMean = String(ai?.didYouMean || "").trim().slice(0, 80)
     let answer = String(ai?.answer || "").trim().slice(0, 400)
@@ -348,4 +415,4 @@ export async function aiSearch(rawQuery: string, rawHistory: string[] = []): Pro
 }
 
 // Exportados para pruebas
-export const __test = { getCatalog, catalogForPrompt, pickProducts, keywordFallback, familyOf }
+export const __test = { getCatalog, catalogForPrompt, pickProducts, keywordFallback, familyOf, matchNotAvailable, buildSystemPrompt }

@@ -522,6 +522,33 @@ export const structure: StructureResolver = (S, context) =>
             ])
         ),
 
+      // Asesor de telas con IA: instrucciones editables y consultas de los clientes
+      S.listItem()
+        .title('🤖 Asesor de telas (IA)')
+        .child(
+          S.list()
+            .title('Asesor de telas (IA)')
+            .items([
+              S.listItem()
+                .title('⚙️ Instrucciones y lo que no vendemos')
+                .child(S.document().schemaType('aiAdvisorSettings').documentId('aiAdvisorSettings').title('Asesor de telas (IA)')),
+              S.listItem()
+                .title('💬 Consultas de los clientes')
+                .child(
+                  S.documentTypeList('aiSearchLog')
+                    .title('Consultas al asesor')
+                    .defaultOrdering([{ field: 'createdAt', direction: 'desc' }])
+                ),
+              S.listItem()
+                .title('🚫 Consultas sin tela disponible')
+                .child(
+                  S.documentTypeList('aiSearchLog')
+                    .title('No lo tenemos')
+                    .filter('_type == "aiSearchLog" && notAvailable == true')
+                    .defaultOrdering([{ field: 'createdAt', direction: 'desc' }])
+                ),
+            ])
+        ),
       S.divider(),
 
       // Formulario de Ventas Corporativas (/empresas)

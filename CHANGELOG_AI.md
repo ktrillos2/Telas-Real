@@ -1,5 +1,11 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-03 — Asesor de telas (IA): consultas guardadas y prompt editable
+- Nuevo en el admin: "🤖 Asesor de telas (IA)" con instrucciones editables (system prompt), lista "Lo que NO vendemos" (por defecto tapicería / tapizar muebles), respuesta para esos casos y opción de guardar consultas.
+- Si la pregunta menciona algo de esa lista (tapizar, tapicería, tapizado…), se responde sin IA y sin recomendar telas. La IA también puede marcar "notAvailable" cuando ninguna tela sirve.
+- Cada consulta se guarda (`aiSearchLog`): pregunta, mensajes anteriores, respuesta, telas recomendadas, página y origen (IA, caché o respaldo). Lista aparte de "Consultas sin tela disponible".
+- El formato JSON de la respuesta sigue fijo en código; al editar la configuración se invalida la caché de respuestas.
+
 ## 2026-12-03 — Ficha de producto: información debajo de colores/diseños y desplegables
 - "Ideal para", tonos, descripción corta y el aviso de precio preferencial (kilos) se muestran debajo del selector de colores; en sublimados, debajo de "Selecciona tu Diseño".
 - "Detalles del Producto", "Recomendaciones generales de cuidado" y "Nota de calidad textil" ahora son desplegables (cerrados por defecto).

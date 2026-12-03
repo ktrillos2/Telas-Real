@@ -40,7 +40,7 @@ export function AiSearchPanel({ query, autoRun, onNavigate, onSearchTerm }: AiSe
       const res = await fetch("/api/ai-search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: term }),
+        body: JSON.stringify({ query: term, page: window.location.pathname }),
         signal: controller.signal,
       })
       const data = await res.json()
