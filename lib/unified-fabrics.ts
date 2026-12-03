@@ -957,10 +957,8 @@ export async function getUnifiedProductData(
       (!isMaster && (targetVariant.slug.toLowerCase() === decodedSlug || targetVariant.id.toLowerCase() === decodedSlug)) ||
       Boolean(colorQuery && [targetVariant.slug, targetVariant.id, targetVariant.name].some((v) => String(v).toLowerCase() === colorQuery.toLowerCase()))
 
-    const badgeText =
-      config.id === "brush-piel-de-durazno"
-        ? "MÁS VENDIDO"
-        : (targetVariant.badge || undefined)
+    // "MÁS VENDIDO" ya no va fijo aquí: lo pone la web según los pedidos (lib/best-seller.ts)
+    const badgeText = targetVariant.badge || undefined
 
     const minPrice = Math.min(...colorVariants.map((v) => v.price))
     const representativePrice = targetVariant.price || minPrice || 11100
@@ -1206,10 +1204,7 @@ export function groupCatalogProducts(products: any[]): any[] {
       }
     })
 
-    const badge =
-      config.id === "brush-piel-de-durazno"
-        ? "MÁS VENDIDO"
-        : (bestItem.badge || undefined)
+    const badge = bestItem.badge || undefined
 
     unifiedProducts.push({
       ...bestItem,

@@ -14,6 +14,7 @@ import { RollPurchase, SaleModeToggle, type SaleMode } from "@/components/roll-p
 import { useVolumePricing } from "@/lib/hooks/use-volume-pricing"
 import { matchPriceRow, rollInfo, rollQuote, ROLL_NAME_SUFFIX } from "@/lib/volume-pricing"
 import { EventTagBadge } from "@/components/event-tag-badge"
+import { BEST_SELLER_LABEL, useIsBestSeller } from "@/lib/hooks/use-best-seller"
 import { effectiveSalePrice } from "@/lib/promotions"
 import { badgeInlineStyle, hasBadgeStyle } from "@/lib/badge-style"
 import Image from "next/image"
@@ -462,6 +463,7 @@ export default function ClientProductView({ product, featuredProducts, initialRe
 
     // Rollo cerrado (lista de precios por volumen): se cobra desde el 2º precio y mejora con más rollos
     const volumePricing = useVolumePricing()
+    const isBestSeller = useIsBestSeller(product?.slug, selectedColorVariant?.slug)
     const variantName = selectedColorVariant ? `${product.name} (${selectedColorVariant.name})` : product.name
     /** Producto de rollo ligado a esta tela (sus fotos, precio e id se usan al elegir "Rollo cerrado") */
     const rollProduct: any = product?.soldByRoll ? null : product?.rollProduct || null
@@ -685,6 +687,8 @@ export default function ClientProductView({ product, featuredProducts, initialRe
                 }
             });
         }
+        // "MÁS VENDIDO" automático según los pedidos
+        if (isBestSeller && !badges.some((b) => /m[aá]s\s+vendido/i.test(b))) badges.push(BEST_SELLER_LABEL);
 
         return (
             <div className="absolute top-3.5 right-3.5 z-10 flex flex-col gap-1.5 items-end pointer-events-none">

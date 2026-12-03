@@ -10,6 +10,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Plus, Minus, ShoppingBag, ArrowRight, Palette, ChevronLeft, ChevronRight } from "lucide-react"
 import { EventTagBadge } from "./event-tag-badge"
+import { BEST_SELLER_LABEL, useIsBestSeller } from "@/lib/hooks/use-best-seller"
 import { isUnitProduct } from "@/lib/utils"
 import { productPublicPath } from "@/lib/product-url"
 import { descriptiveAlt } from "@/lib/seo"
@@ -103,6 +104,10 @@ export function ProductCard({
       }
     })
   }
+
+  // "MÁS VENDIDO" automático: la tela con más metros vendidos en los pedidos (no se pone a mano)
+  const isBestSeller = useIsBestSeller(slug)
+  if (isBestSeller && !badges.some((b) => /m[aá]s\s+vendido/i.test(b))) badges.push(BEST_SELLER_LABEL)
 
   // Split product name around '|' (e.g. "Granito de Arroz Blanco X Metros | Tela Texturizada")
   const nameParts = (name || "").split("|")

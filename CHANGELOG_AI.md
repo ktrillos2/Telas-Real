@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-03 — "MÁS VENDIDO" según los pedidos
+- Se quita la etiqueta fija de Brush en `lib/unified-fabrics.ts`. Ahora "MÁS VENDIDO" la lleva la tela con más metros vendidos en pedidos confirmados de los últimos 90 días, todos sus colores juntos (`lib/best-seller.ts`, `/api/best-seller`, `useIsBestSeller`), en las tarjetas y en la ficha. Se recalcula cada hora. Hoy: Tela Satín (92 m), luego Crepe (78) y Brush Standard (67).
+
 ## 2026-12-03 — Imágenes de diseños más livianas
 - Diseño grande: 1600 px q90 → 1200 px q82 (≈ la mitad de peso, se ve igual en pantalla). Miniaturas de la galería q85 → q78. La miniatura del carrito ya no carga el diseño grande (300 px). Medido: diseño pesado 446 KB → 227 KB; miniatura 60 KB → ~50 KB.
 
