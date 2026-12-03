@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-03 — Diseños sublimados en celular: 2 filas deslizables
+- En celular el selector de diseños muestra 2 filas de 3 que se deslizan de lado a lado (con imán por tarjeta y aviso "Desliza para ver más"), en lugar de una cuadrícula larga hacia abajo. Desde tablet sigue la cuadrícula de 4-5 por fila.
+
 ## 2026-12-03 — Asesor de telas: una conversación por registro y contexto completo
 - Toda la conversación del chat se guarda en un solo documento (`aichat-<id>`), con los mensajes del cliente y del asesor, telas recomendadas y "no lo tenemos". Lista ordenada por último mensaje.
 - La IA recibe los últimos 6 mensajes (cliente y asesor), no solo las preguntas del cliente, y la regla de seguir el mismo tema: si antes se dijo "no lo tenemos" (ej. tapizar), no recomienda telas para eso en el siguiente mensaje.
