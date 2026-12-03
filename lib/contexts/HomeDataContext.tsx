@@ -78,6 +78,8 @@ interface HomeDataResponse {
     whatsappSettings?: {
         whatsappNumber?: string
         whatsappMessage?: string
+        /** Número de e-commerce: recibe los mensajes con código que salen de la web */
+        ecommerceWhatsappNumber?: string
     }
 }
 
@@ -159,6 +161,7 @@ export function HomeDataProvider({ children }: { children: React.ReactNode }) {
                     },
                     "whatsappSettings": {
                         "whatsappNumber": coalesce(*[_type == "whatsappSettings"][0].whatsappNumber, *[_type == "globalSettings"][0].whatsappNumber, "573159021516"),
+                        "ecommerceWhatsappNumber": coalesce(*[_type == "whatsappSettings"][0].ecommerceWhatsappNumber, "573159021516"),
                         "whatsappMessage": coalesce(*[_type == "whatsappSettings"][0].whatsappMessage, *[_type == "globalSettings"][0].whatsappMessage, "¡Hola! Vengo desde su página web y me gustaría recibir asesoría.")
                     }
                 }`

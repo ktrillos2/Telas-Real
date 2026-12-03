@@ -125,7 +125,8 @@ export function ProductCard({
 
   // Find if this item is currently in the cart
   const cartItem = items.find(
-    (item) => String(item.id) === String(id) || (item.slug && item.slug === slug)
+    // Las líneas de rollo cerrado se manejan desde la ficha / carrito (van de a rollo)
+    (item) => !item.isRoll && (String(item.id) === String(id) || (item.slug && item.slug === slug))
   )
   const cartQuantity = cartItem?.quantity || 0
 

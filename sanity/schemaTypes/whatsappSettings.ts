@@ -11,7 +11,15 @@ export const whatsappSettings = defineType({
             name: 'whatsappNumber',
             title: 'WhatsApp de Contacto',
             type: 'string',
-            description: 'Número para el botón flotante y contacto (ej: +573001234567)',
+            description: 'Número de contacto general (ej: +573001234567). Los mensajes con código que salen de la web van al número de e-commerce (abajo).',
+        }),
+        defineField({
+            name: 'ecommerceWhatsappNumber',
+            title: 'WhatsApp de e-commerce (mensajes con código)',
+            type: 'string',
+            description:
+                'Los mensajes que salen de la web con "Código: WEB-…" llegan aquí: "Comprar por WhatsApp" del carrito (pedidos y carritos), el botón de WhatsApp de la ficha y el botón flotante. Vacío = +57 315 902 1516.',
+            initialValue: '+57 315 902 1516',
         }),
         defineField({
             name: 'whatsappMessage',

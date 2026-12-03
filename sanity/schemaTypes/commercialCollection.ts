@@ -1,6 +1,7 @@
 import { defineArrayMember, defineField, defineType } from 'sanity'
 import { LayoutGrid } from 'lucide-react'
 import { colorField } from './styleFields'
+import { DESIGN_TAG_OPTIONS, THEME_OPTIONS } from '../../lib/commercial-dates'
 
 /**
  * Colecciones comerciales del inicio (ej. "Telas para Navidad").
@@ -8,17 +9,16 @@ import { colorField } from './styleFields'
  * Cada tarjeta apunta a una variante de un producto que ya existe, sin duplicar fichas ni
  * inventario: un DISEÑO de una tela sublimada (abre la ficha con ese diseño elegido) o un
  * COLOR de una tela unicolor (abre la ficha con ese color elegido).
+ *
+ * Cada fecha comercial (Navidad, Halloween, Mes escolar, Madres, Amor y amistad, Mundial…) es una
+ * colección: se crea con "+ → Colección de …" o con la acción "Duplicar para otra fecha", y se
+ * prende / apaga con "Activa" y las fechas "Mostrar desde / hasta".
  */
 
-const THEMES = [
-    { title: 'Navidad (verde y rojo)', value: 'navidad' },
-    { title: 'Amor y amistad (vino y rosado)', value: 'amor' },
-    { title: 'Telas Real (azul de la marca)', value: 'marca' },
-    { title: 'Oscuro elegante (negro y dorado)', value: 'oscuro' },
-]
+const THEMES = THEME_OPTIONS
 
 const BANNER_STYLES = [
-    { title: 'Muestrario: abanico de retazos de tus telas (Navidad)', value: 'muestrario' },
+    { title: 'Muestrario: abanico de retazos de tus telas (cualquier fecha: usa los colores del tema)', value: 'muestrario' },
     { title: 'Guirnalda: banderines de tus telas sobre luces (Navidad)', value: 'guirnalda' },
     { title: 'Regalo: envuelto en cuadro búfalo con cinta y etiqueta (Navidad)', value: 'regalo' },
     { title: 'Imagen de fondo: sube tu foto y el texto va encima', value: 'imagen' },
@@ -144,7 +144,7 @@ export const commercialCollection = defineType({
             options: { list: BANNER_STYLES, layout: 'radio' },
             initialValue: 'muestrario',
             description:
-                'Muestrario, Guirnalda y Regalo están pensados para Navidad y usan sus propios colores (los "Colores propios" de abajo aplican a Imagen de fondo y Solo colores). Vacío = Muestrario, o Imagen de fondo si hay una subida.',
+                'Muestrario sirve para cualquier fecha: toma los colores del tema (y los "Colores propios" de abajo si los pones). Guirnalda y Regalo son de Navidad. Vacío = Muestrario (o Solo colores si la colección no tiene diseños), o Imagen de fondo si hay una subida.',
         }),
         defineField({
             name: 'bannerEyebrow',
@@ -265,6 +265,16 @@ export const commercialCollection = defineType({
             ],
         }),
         defineField({
+            name: 'designTags',
+            title: 'Agregar solos los diseños de estas fechas / etiquetas',
+            type: 'array',
+            group: 'items',
+            of: [defineArrayMember({ type: 'string' })],
+            options: { list: DESIGN_TAG_OPTIONS, layout: 'grid' },
+            description:
+                'Sin importar la tela: todo diseño activo con esta etiqueta (o con una subcategoría como "Navidad", "Halloween", "Día de la Madre"…) entra como tarjeta y lleva a su propia tela. Se suman después de las tarjetas de abajo. Las etiquetas se ponen en cada diseño (Imágenes Sublimadas → "Fechas / etiquetas").',
+        }),
+        defineField({
             name: 'items',
             title: 'Tarjetas',
             type: 'array',
@@ -297,8 +307,12 @@ export const commercialCollection = defineType({
                             type: 'reference',
                             to: [{ type: 'product' }],
                             weak: true,
-                            description: 'Diseño: la tela sublimada (ej. Brush Sublimado). Color: el color exacto (ej. "Satín Rojo").',
-                            validation: (Rule) => Rule.required(),
+                            description:
+                                'Diseño: la tela sublimada (ej. Brush Sublimado); vacío = la tela del diseño, sin importar cuál sea. Color: el color exacto (ej. "Satín Rojo").',
+                            validation: (Rule) =>
+                                Rule.custom((value, context) =>
+                                    (context.parent as any)?.kind === 'color' && !value ? 'Elige la tela del color.' : true
+                                ),
                         }),
                         defineField({
                             name: 'design',
@@ -345,7 +359,7 @@ export const commercialCollection = defineType({
                         prepare({ title, designName, productTitle, kind, media, designImage, productImage }) {
                             return {
                                 title: title || designName || productTitle || 'Tarjeta',
-                                subtitle: `${kind === 'color' ? 'Color' : 'Diseño'} · ${productTitle || 'sin tela'}`,
+                                subtitle: `${kind === 'color' ? 'Color' : 'Diseño'} · ${productTitle || (kind === 'color' ? 'sin tela' : 'su propia tela')}`,
                                 media: media || designImage || productImage,
                             }
                         },

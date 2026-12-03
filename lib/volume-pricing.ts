@@ -28,6 +28,8 @@ export interface PriceListRow {
   /** Productos que NO deben usar esta fila */
   excludedProductIds?: string[]
   isActive?: boolean
+  /** Kilos de un rollo cerrado de esta tela (vacío = los de la configuración general) */
+  rollKg?: number | null
 }
 
 export interface VolumeSettings {
@@ -41,6 +43,10 @@ export interface VolumeSettings {
   /** Aviso de la ficha. {kg} = kilos del primer nivel, {metros} = metros equivalentes de esa tela */
   productNotice: string
   labels: Record<VolumeTierKey, string>
+  /** Venta por rollo cerrado en la ficha: se cobra desde el 2º precio (Medio) aunque no llegue a sus kilos */
+  rollSalesEnabled: boolean
+  /** Kilos de un rollo cerrado cuando la tela no tiene los suyos */
+  defaultRollKg: number
 }
 
 export const DEFAULT_VOLUME_SETTINGS: VolumeSettings = {
@@ -52,6 +58,8 @@ export const DEFAULT_VOLUME_SETTINGS: VolumeSettings = {
   showTableOnProduct: true,
   productNotice: "Recuerda: si llevas más de {kg} kilos (unos {metros} m de esta tela), el precio cambia y tienes un precio preferencial.",
   labels: { retail: "Por cortes", medio: "Mayorista", alto: "Alto volumen", premium: "Premium" },
+  rollSalesEnabled: true,
+  defaultRollKg: 25,
 }
 
 export const TIER_ORDER: VolumeTierKey[] = ["retail", "medio", "alto", "premium"]
@@ -66,6 +74,8 @@ export function mergeVolumeSettings(doc: any): VolumeSettings {
   if (typeof doc.stackWithPromotions === "boolean") s.stackWithPromotions = doc.stackWithPromotions
   if (typeof doc.showTableOnProduct === "boolean") s.showTableOnProduct = doc.showTableOnProduct
   if (typeof doc.productNotice === "string" && doc.productNotice.trim()) s.productNotice = doc.productNotice.trim()
+  if (typeof doc.rollSalesEnabled === "boolean") s.rollSalesEnabled = doc.rollSalesEnabled
+  if (Number(doc.defaultRollKg) > 0) s.defaultRollKg = Number(doc.defaultRollKg)
   for (const k of TIER_ORDER) {
     const v = doc[`label_${k}`] ?? doc.labels?.[k]
     if (typeof v === "string" && v.trim()) s.labels[k] = v.trim()
@@ -86,9 +96,13 @@ export function normalizeText(s: unknown): string {
     .trim()
 }
 
-/** Nombre del producto sin "X Metros" ni el descriptor "| Tela Deportiva", "| Tela Liviana"… */
+/** Se agrega al nombre de la línea del carrito comprada como rollo cerrado */
+export const ROLL_NAME_SUFFIX = " · Rollo cerrado"
+
+/** Nombre del producto sin "X Metros", el descriptor "| Tela Deportiva", "| Tela Liviana"… ni "· Rollo cerrado" */
 function productText(name: string): string {
   const t = String(name || "")
+    .replace(/\s*·\s*rollo cerrado\b/i, " ")
     .replace(/\|\s*tela\s+[^|(]*/i, " ")
     .replace(/\s+x\s+metros?/i, " ")
   return ` ${normalizeText(t)} `
@@ -182,6 +196,87 @@ export function tierTable(row: PriceListRow, s: VolumeSettings, yieldOverride?: 
 }
 
 // ---------------------------------------------------------------------------------------------
+// Rollo cerrado
+// ---------------------------------------------------------------------------------------------
+/** Nivel desde el que se cobra un rollo cerrado (la "segunda lista") */
+export const ROLL_MIN_TIER: VolumeTierKey = "medio"
+
+export interface RollInfo {
+  /** Kilos de un rollo */
+  kg: number
+  /** Metros de un rollo (kilos × rendimiento, redondeado hacia arriba) */
+  meters: number
+  /** Rendimiento (metros por kilo) con el que el carrito pasa los metros a kilos */
+  yieldPerKg: number
+  /** Niveles que aplican a rollos (los últimos 3 de la lista) con su precio por metro */
+  tiers: Array<{ tier: VolumeTierKey; label: string; pricePerMeter: number; fromKg: number; fromRolls: number }>
+}
+
+/**
+ * Datos del rollo cerrado de una tela, o null si no se vende por rollo
+ * (venta por rollo apagada, sin rendimiento o sin precio desde el 2º nivel).
+ */
+export function rollInfo(row: PriceListRow | null | undefined, s: VolumeSettings, yieldOverride?: number | null): RollInfo | null {
+  if (!row || !s.enabled || !s.rollSalesEnabled) return null
+  const y = Number(row.yieldPerKg || yieldOverride) || 0
+  const kg = Number(row.rollKg) > 0 ? Number(row.rollKg) : s.defaultRollKg
+  if (!(y > 0) || !(kg > 0) || !(Number(row[ROLL_MIN_TIER]) > 0)) return null
+  const meters = Math.ceil(kg * y)
+  const fromKg: Record<VolumeTierKey, number> = { retail: 0, medio: 0, alto: s.altoFromKg, premium: s.premiumFromKg }
+  const tiers = TIER_ORDER.slice(TIER_ORDER.indexOf(ROLL_MIN_TIER))
+    .map((tier) => ({
+      tier,
+      label: s.labels[tier],
+      pricePerMeter: Number(row[tier]) || 0,
+      fromKg: fromKg[tier],
+      // Mismos kilos que cuenta el carrito: metros ÷ rendimiento
+      fromRolls: Math.max(1, Math.ceil((fromKg[tier] * y) / meters - 1e-9)),
+    }))
+    .filter((t) => t.pricePerMeter > 0)
+  return { kg, meters, yieldPerKg: y, tiers }
+}
+
+/** Nivel que se cobra: el de los kilos, pero un rollo cerrado nunca baja del 2º nivel. */
+export function tierWithRoll(tier: VolumeTierKey, isRoll: boolean): VolumeTierKey {
+  if (!isRoll) return tier
+  return TIER_ORDER.indexOf(tier) < TIER_ORDER.indexOf(ROLL_MIN_TIER) ? ROLL_MIN_TIER : tier
+}
+
+export interface RollQuote {
+  rolls: number
+  meters: number
+  tier: VolumeTierKey
+  label: string
+  pricePerMeter: number
+  total: number
+  /** Total al precio normal (0 si no hay ahorro) */
+  before: number
+}
+
+/**
+ * Precio de N rollos cerrados en la ficha (el carrito lo recalcula igual con calculateVolumeDiscount).
+ * basePricePerMeter = precio por metro que va al carrito (con la oferta o el % del evento si los hay):
+ * si ya es más bajo que el del nivel, se respeta.
+ */
+export function rollQuote(roll: RollInfo, rolls: number, s: VolumeSettings, basePricePerMeter: number): RollQuote {
+  const n = Math.max(1, Math.floor(rolls) || 1)
+  const meters = n * roll.meters
+  const tier = tierWithRoll(tierForKg(meters / roll.yieldPerKg, s), true)
+  const pick = roll.tiers.filter((t) => TIER_ORDER.indexOf(t.tier) <= TIER_ORDER.indexOf(tier)).pop() || roll.tiers[0]
+  const base = Number(basePricePerMeter) || 0
+  const pricePerMeter = base > 0 ? Math.min(base, pick.pricePerMeter) : pick.pricePerMeter
+  return {
+    rolls: n,
+    meters,
+    tier: pick.tier,
+    label: pick.label,
+    pricePerMeter,
+    total: Math.round(pricePerMeter * meters),
+    before: base > pricePerMeter ? Math.round(base * meters) : 0,
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Descuento del carrito
 // ---------------------------------------------------------------------------------------------
 export interface VolumeCartItem {
@@ -193,6 +288,8 @@ export interface VolumeCartItem {
   isUnit?: boolean
   isSublimated?: boolean
   designSelectionEnabled?: boolean
+  /** Línea comprada como rollo(s) cerrado(s): se cobra desde el 2º nivel */
+  isRoll?: boolean
 }
 
 export interface VolumeGroup {
@@ -238,18 +335,24 @@ export function calculateVolumeDiscount(items: VolumeCartItem[], rows: PriceList
     const meters = lines.reduce((sum, it) => sum + Number(it.quantity), 0)
     const kg = meters / Number(row.yieldPerKg)
     const tier = tierForKg(kg, s)
-    const tierPrice = priceForTier(row, tier)
+    // Rollo cerrado: la línea se cobra al menos al 2º nivel si tiene al menos un rollo completo
+    // (los metros del rollo salen de la lista del servidor, no de lo que mande el navegador)
+    const roll = rollInfo(row, s)
     let discount = 0
-    if (tier !== "retail" && tierPrice) {
-      for (const it of lines) {
-        const diff = Number(it.price) - tierPrice
-        if (diff > 0) discount += diff * Number(it.quantity)
-      }
+    let lineTier: VolumeTierKey = tier
+    for (const it of lines) {
+      const isRoll = Boolean(it.isRoll && roll && Number(it.quantity) >= roll.meters)
+      const t = tierWithRoll(tier, isRoll)
+      if (TIER_ORDER.indexOf(t) > TIER_ORDER.indexOf(lineTier)) lineTier = t
+      const tierPrice = t !== "retail" ? priceForTier(row, t) : null
+      if (!tierPrice) continue
+      const diff = Number(it.price) - tierPrice
+      if (diff > 0) discount += diff * Number(it.quantity)
     }
     discount = Math.round(discount)
-    const next = TIER_ORDER[TIER_ORDER.indexOf(tier) + 1]
+    const next = TIER_ORDER[TIER_ORDER.indexOf(lineTier) + 1]
     const nextKg = next === "medio" ? s.medioFromKg : next === "alto" ? s.altoFromKg : next === "premium" ? s.premiumFromKg : 0
-    const group: VolumeGroup = { rowName: row.name, kg, meters, tier, tierLabel: s.labels[tier], discount }
+    const group: VolumeGroup = { rowName: row.name, kg, meters, tier: lineTier, tierLabel: s.labels[lineTier], discount }
     if (next && nextKg && Number(row[next]) > 0) {
       group.metersToNext = Math.max(0, Math.ceil(nextKg * Number(row.yieldPerKg) - meters))
       group.nextTierLabel = s.labels[next]
@@ -268,7 +371,7 @@ export function combineWithPromotion(promoDiscount: number, volumeDiscount: numb
 
 export const PRICE_LIST_QUERY = `{
   "rows": *[_type == "priceListItem" && !(_id in path("drafts.**")) && isActive != false]{
-    _id, reference, name, tipo, yieldPerKg, retail, medio, alto, premium, matchTerms, isActive,
+    _id, reference, name, tipo, yieldPerKg, retail, medio, alto, premium, matchTerms, isActive, rollKg,
     "extraProductIds": extraProducts[]._ref, "excludedProductIds": excludedProducts[]._ref
   },
   "settings": *[_id == "volumePricingSettings"][0]

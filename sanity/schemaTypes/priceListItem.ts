@@ -44,6 +44,14 @@ export const priceListItem = defineType({
     defineField({ name: 'alto', title: 'Precio por metro · Alto', type: 'number', group: 'precios', description: 'Desde 80 kg por defecto.' }),
     defineField({ name: 'premium', title: 'Precio por metro · Premium', type: 'number', group: 'precios', description: 'Desde 400 kg por defecto.' }),
     defineField({
+      name: 'rollKg',
+      title: 'Kilos de un rollo cerrado (opcional)',
+      type: 'number',
+      group: 'precios',
+      description: 'Para la venta por rollo en la ficha. Vacío = los kilos de la configuración general (25 kg). El rollo se cobra desde el precio Medio.',
+      validation: (R) => R.min(1).max(200),
+    }),
+    defineField({
       name: 'matchTerms',
       title: 'Palabras para reconocer los productos',
       type: 'array',
@@ -102,6 +110,22 @@ export const volumePricingSettings = defineType({
       description: 'Apagado: si hay una promoción activa, se aplica solo el descuento más alto de los dos.',
     }),
     defineField({ name: 'showTableOnProduct', title: 'Mostrar el aviso de precio preferencial en la ficha', type: 'boolean', initialValue: true }),
+    defineField({
+      name: 'rollSalesEnabled',
+      title: 'Venta por rollo cerrado en la ficha',
+      type: 'boolean',
+      initialValue: true,
+      description:
+        'Muestra "Por metros | Rollo cerrado" en las telas con precio Medio. El rollo cerrado se cobra desde el 2º precio (Medio) aunque pese menos de los kilos del nivel, y sube a Alto / Premium al llevar más rollos.',
+    }),
+    defineField({
+      name: 'defaultRollKg',
+      title: 'Kilos de un rollo cerrado (general)',
+      type: 'number',
+      initialValue: 25,
+      description: 'Se usa en las telas que no tienen sus propios kilos de rollo. Metros del rollo = kilos × rendimiento.',
+      validation: (R) => R.min(1).max(200),
+    }),
     defineField({
       name: 'productNotice',
       title: 'Texto del aviso en la ficha',

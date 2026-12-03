@@ -4,6 +4,8 @@
 
 export const DEFAULT_WHATSAPP_NUMBER = '573159021516'
 export const DEFAULT_WHATSAPP_DISPLAY = '+57 315 902 1516'
+/** WhatsApp de e-commerce: recibe los mensajes con código (WEB-…) que salen de la web */
+export const ECOMMERCE_WHATSAPP_NUMBER = DEFAULT_WHATSAPP_NUMBER
 
 /**
  * Limpia cualquier formato de teléfono (+, espacios, guiones) y asegura

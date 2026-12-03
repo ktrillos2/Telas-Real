@@ -6,6 +6,7 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { fetchSalesMetrics, rankProducts } from "@/lib/product-ranking"
 import { groupCatalogProducts } from "@/lib/unified-fabrics"
+import { HOME_PICKS_QUERY, isOutOfStock, mapHomeProduct, mergePicked, type HomePicks } from "@/lib/home-picks"
 import {
   Carousel,
   CarouselContent,
@@ -18,7 +19,7 @@ export async function BestSellers() {
   let products: any[] = []
 
   try {
-    const [data, salesMetrics] = await Promise.all([
+    const [data, salesMetrics, picks] = await Promise.all([
       client.fetch(
         groq`
           *[_type == "product" && stockStatus != "outOfStock" && stock_status != "outofstock" && !(
@@ -47,6 +48,8 @@ export async function BestSellers() {
         { next: { revalidate: 3600 } }
       ),
       fetchSalesMetrics(),
+      // Telas elegidas a mano (Sanity → Configuración Tienda Inicio → "Lo más vendido")
+      client.fetch<HomePicks | null>(HOME_PICKS_QUERY, {}, { next: { revalidate: 600 } }).catch(() => null),
     ])
 
     const mapped = data.map((p: any) => ({
@@ -72,7 +75,8 @@ export async function BestSellers() {
 
     // Rank by actual best-seller metrics
     const sorted = rankProducts(mapped, "best-sellers", salesMetrics)
-    products = sorted.slice(0, 24)
+    const picked = (picks?.bestSellers || []).filter((p: any) => p?._id && !isOutOfStock(p)).map(mapHomeProduct)
+    products = mergePicked(picked, sorted, !!picks?.bestSellersOnlySelected).slice(0, 24)
   } catch (error) {
     console.error("Failed to fetch best sellers", error)
   }
@@ -80,10 +84,10 @@ export async function BestSellers() {
   if (products.length === 0) return null
 
   return (
-    <section className="py-16 bg-background" id="lo-mas-vendido">
+    <section className="py-8 md:py-10 bg-background" id="lo-mas-vendido">
       <div className="container mx-auto px-4">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl md:text-4xl font-light mb-4 text-primary">Lo más vendido</h2>
+        <div className="text-center mb-6 md:mb-8">
+          <h2 className="text-3xl md:text-4xl font-light mb-2 text-primary">Lo más vendido</h2>
           <p className="text-lg font-light text-muted-foreground">
             Descubre los textiles preferidos y más elegidos por nuestros clientes
           </p>
@@ -116,7 +120,7 @@ export async function BestSellers() {
                   )
                 })}
               </CarouselContent>
-              <div className="flex justify-center gap-6 mt-10 pb-0">
+              <div className="flex justify-center gap-6 mt-6 pb-0">
                 <CarouselPrevious className="static transform-none h-10 w-10 border-primary bg-background hover:bg-muted shadow-sm flex items-center justify-center" />
                 <CarouselNext className="static transform-none h-10 w-10 border-primary bg-background hover:bg-muted shadow-sm flex items-center justify-center" />
               </div>
@@ -147,7 +151,7 @@ export async function BestSellers() {
           </Carousel>
         </div>
 
-        <div className="mt-8 text-center">
+        <div className="mt-6 text-center">
           <Link href="/tienda?sort=best-sellers">
             <Button variant="outline" className="text-primary border-primary hover:bg-primary hover:text-white">
               Ver Todos los Más Vendidos

@@ -26,6 +26,8 @@ export interface RecoverySettings {
   couponValidHours: number
   message1: string
   message2: string
+  /** WhatsApp de e-commerce (Sanity → Configuración de WhatsApp): recibe las respuestas con el cupón */
+  ecommercePhone: string
 }
 
 export const DEFAULT_RECOVERY_SETTINGS: RecoverySettings = {
@@ -41,15 +43,19 @@ export const DEFAULT_RECOVERY_SETTINGS: RecoverySettings = {
     "Hola {nombre} 👋 Vimos que dejaste tus telas en el carrito de Telas Real:\n{productos}\n\nTotal: {total}. Las guardamos para ti, termina tu compra aquí 👉 {link}",
   message2:
     "Hola {nombre}, tus telas siguen esperándote 🧵 Para que te animes, te regalamos {descuento} de descuento con el cupón *{cupon}* (válido por poco tiempo). Ya está aplicado en este enlace 👉 {link}",
+  ecommercePhone: "573159021516",
 }
 
 export async function getRecoverySettings(): Promise<RecoverySettings> {
-  const doc = await writeClient.fetch(`*[_id == "abandonedCartSettings"][0]`).catch(() => null)
+  const doc = await writeClient
+    .fetch(`*[_id == "abandonedCartSettings"][0]{ ..., "ecommercePhone": *[_id == "whatsappSettings"][0].ecommerceWhatsappNumber }`)
+    .catch(() => null)
   const s: any = { ...DEFAULT_RECOVERY_SETTINGS }
   for (const key of Object.keys(DEFAULT_RECOVERY_SETTINGS)) {
     const v = doc?.[key]
     if (v !== undefined && v !== null && v !== "") s[key] = v
   }
+  s.ecommercePhone = normalizePhone(s.ecommercePhone) || DEFAULT_RECOVERY_SETTINGS.ecommercePhone
   return s as RecoverySettings
 }
 
@@ -135,6 +141,14 @@ export function normalizePhone(raw: string): string {
 
 export type RecoveryStep = 1 | 2
 
+/** Enlace al WhatsApp de e-commerce con el cupón ya escrito: la respuesta del cliente llega a ese número */
+export function ecommerceChatLink(phone: string, orderNumber?: string, coupon?: string): string {
+  const parts = ["Hola, quiero terminar mi compra de Telas Real"]
+  if (orderNumber) parts.push(`(carrito #${orderNumber})`)
+  if (coupon) parts.push(`con el cupón ${coupon}`)
+  return `https://wa.me/${normalizePhone(phone)}?text=${encodeURIComponent(parts.join(" "))}`
+}
+
 export async function sendRecovery(order: any, step: RecoveryStep, settings: RecoverySettings) {
   const withIncentive = step === 2 || settings.incentiveOn === "both"
   const coupon = withIncentive ? await ensureRecoveryCoupon(order, settings) : undefined
@@ -148,6 +162,7 @@ export async function sendRecovery(order: any, step: RecoveryStep, settings: Rec
     link: recoveryLink(order._id, coupon, `${channel}_${step}`),
     cupon: coupon || "",
     descuento: coupon ? `${settings.incentivePercent}%` : "",
+    whatsapp: ecommerceChatLink(settings.ecommercePhone, order.orderNumber, coupon),
   })
 
   const result = { whatsapp: false, sms: false, email: false, coupon }
@@ -155,7 +170,10 @@ export async function sendRecovery(order: any, step: RecoveryStep, settings: Rec
   // 1. WhatsApp (bot) → si falla o el número no tiene WhatsApp, SMS
   if (phone && phone.length >= 10) {
     if (settings.channel !== "sms" && process.env.WHATSAPP_ENABLED !== "false") {
-      const text = renderTemplate(step === 1 ? settings.message1 : settings.message2, vars("whatsapp"))
+      const template = step === 1 ? settings.message1 : settings.message2
+      // Si el texto del admin no trae {whatsapp}, se agrega al final: las dudas y el cupón llegan al número de e-commerce
+      const withChat = template.includes("{whatsapp}") ? template : `${template}\n\n¿Dudas o prefieres comprar por chat? Escríbenos al WhatsApp de e-commerce 👉 {whatsapp}`
+      const text = renderTemplate(withChat, vars("whatsapp"))
       const wa = await sendWhatsAppNotification({ phone, customMessage: text }).catch(() => ({ success: false }))
       result.whatsapp = !!wa?.success
     }

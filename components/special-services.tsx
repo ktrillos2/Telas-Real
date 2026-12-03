@@ -64,7 +64,7 @@ export function SpecialServices() {
     }))
   }
 
-  // Franja compacta: va al final del inicio, debajo de las telas
+  // Franja compacta: va debajo de las telas, encima de "Qué dicen nuestros clientes"
   return (
     <section className="border-y border-border/60 bg-primary/5 py-6" aria-label="Servicios especiales">
       <div className="container mx-auto px-4">

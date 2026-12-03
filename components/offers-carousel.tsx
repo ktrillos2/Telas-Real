@@ -1,10 +1,10 @@
-import { ACTIVE_BADGE_PROJECTION } from "@/lib/badge"
 import { ProductCard } from "@/components/product-card"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { client } from "@/sanity/lib/client"
 import { groq } from "next-sanity"
-import { groupCatalogProducts } from "@/lib/unified-fabrics"
+import { ACTIVE_PROMOTION_QUERY, type PromotionSettings } from "@/lib/promotions"
+import { HOME_PICKS_QUERY, HOME_PRODUCT_PROJECTION, OFFER_CANDIDATE_FILTER, isOfferProduct, isOutOfStock, mapHomeProduct, mergePicked, offerCandidateParams, type HomePicks } from "@/lib/home-picks"
 import {
   Carousel,
   CarouselContent,
@@ -17,50 +17,22 @@ export async function OffersCarousel() {
   let products: any[] = []
 
   try {
+    // Telas rebajadas: precio de oferta, etiqueta/categoría "oferta" o % de la promoción activa
+    // (las de la promoción se filtran con el mismo cálculo de precio de la tienda)
+    const [picks, promo] = await Promise.all([
+      client.fetch<HomePicks | null>(HOME_PICKS_QUERY, {}, { next: { revalidate: 600 } }).catch(() => null),
+      client.fetch<PromotionSettings | null>(ACTIVE_PROMOTION_QUERY, {}, { next: { revalidate: 600 } }).catch(() => null),
+    ])
     const data = await client.fetch(groq`
-      *[_type == "product" && stockStatus != "outOfStock" && stock_status != "outofstock" && (salePrice > 0 || sale_price > 0) && !(
+      *[_type == "product" && stockStatus != "outOfStock" && stock_status != "outofstock" && count(images) > 0 && !(
         references(*[_type == "category" && (slug.current in ["tijeras", "hilos", "insumos"])]._id) ||
         title match "*tijera*" || title match "*hilo*" || slug.current match "*tijera*" || slug.current match "*hilo*"
-      )] | order(_createdAt desc) [0...24] {
-        _id,
-        "name": title,
-        "slug": slug.current,
-        price,
-        pricePerKilo,
-        "salePrice": coalesce(salePrice, sale_price),
-        "image": images[0].asset->url + "?auto=format&w=600&h=600&fit=crop&q=80",
-        "imageAlt": images[0].alt,
-        "images": images[0..5]{ "src": asset->url + "?auto=format&w=600&h=600&fit=crop&q=80", "id": _key },
-        stockStatus,
-        stock_status,
-        ${ACTIVE_BADGE_PROJECTION},
-        "categorySlugs": categories[]->slug.current,
-        colorGroup,
-        "colorGroupCount": count(*[_type == "product" && defined(^.colorGroup) && lower(colorGroup) == lower(^.colorGroup) && stockStatus != "outOfStock" && stock_status != "outofstock"])
-      }
-    `, {}, { next: { revalidate: 3600 } })
+      ) && ${OFFER_CANDIDATE_FILTER}] | order(_createdAt desc) [0...120] ${HOME_PRODUCT_PROJECTION}
+    `, offerCandidateParams(promo), { next: { revalidate: 3600 } })
 
-    const rawProducts = data.map((p: any) => ({
-      id: p._id,
-      name: p.name,
-      slug: p.slug,
-      price: p.price,
-      pricePerKilo: p.pricePerKilo,
-      regularPrice: p.price,
-      regular_price: p.price,
-      salePrice: p.salePrice || p.sale_price,
-      sale_price: p.salePrice || p.sale_price,
-      image: p.image || "/placeholder.svg",
-      images: p.images || [],
-      imageAlt: p.imageAlt,
-      is_in_stock: p.stockStatus !== "outOfStock",
-      badge: p.badge, badgeStyle: p.badgeStyle, offerBadgeText: p.offerBadgeText,
-      colorGroup: p.colorGroup,
-      colorGroupCount: p.colorGroupCount,
-      categorySlugs: p.categorySlugs
-    }))
-
-    products = rawProducts
+    const selected = (picks?.ofertas || []).filter((p: any) => p?._id && !isOutOfStock(p)).map(mapHomeProduct)
+    const offers = (data || []).filter((p: any) => isOfferProduct(p, promo)).map(mapHomeProduct)
+    products = mergePicked(selected, offers, !!picks?.ofertasOnlySelected).slice(0, 24)
   } catch (error) {
     console.error("Failed to fetch offers", error)
   }
@@ -68,10 +40,10 @@ export async function OffersCarousel() {
   if (products.length === 0) return null
 
   return (
-    <section className="py-16 bg-background">
+    <section className="py-8 md:py-10 bg-background">
       <div className="container mx-auto px-4">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl md:text-4xl font-light mb-4 text-primary">Ofertas</h2>
+        <div className="text-center mb-6 md:mb-8">
+          <h2 className="text-3xl md:text-4xl font-light mb-2 text-primary">Ofertas</h2>
           <p className="text-lg font-light text-muted-foreground">
             Aprovecha nuestros mejores descuentos
           </p>
@@ -104,7 +76,7 @@ export async function OffersCarousel() {
                   )
                 })}
               </CarouselContent>
-              <div className="flex justify-center gap-6 mt-10 pb-0">
+              <div className="flex justify-center gap-6 mt-6 pb-0">
                 <CarouselPrevious className="static transform-none h-10 w-10 border-primary bg-background hover:bg-muted shadow-sm flex items-center justify-center" />
                 <CarouselNext className="static transform-none h-10 w-10 border-primary bg-background hover:bg-muted shadow-sm flex items-center justify-center" />
               </div>
@@ -135,7 +107,7 @@ export async function OffersCarousel() {
           </Carousel>
         </div>
 
-        <div className="mt-8 text-center hidden md:block">
+        <div className="mt-6 text-center hidden md:block">
           <Link href="/tienda">
             <Button variant="outline" className="text-primary border-primary hover:bg-primary hover:text-white">Ver Todos los Productos</Button>
           </Link>

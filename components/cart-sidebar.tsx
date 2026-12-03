@@ -17,6 +17,7 @@ import * as fpixel from '@/lib/fpixel'
 import * as gtag from '@/lib/gtag'
 
 import { openWhatsAppTracked, type WhatsAppCustomer } from "@/lib/whatsapp-origin"
+import { ECOMMERCE_WHATSAPP_NUMBER } from "@/lib/utils/whatsapp"
 import { WhatsAppOrderDialog } from "@/components/whatsapp-order-dialog"
 import { productPublicPath } from "@/lib/product-url"
 import { CouponBox, CouponDiscountLine } from "@/components/coupon-box"
@@ -47,7 +48,7 @@ export function CartSidebar({ open, onOpenChange }: CartSidebarProps) {
   const volumePricing = useVolumePricing()
   const storeSettings = useStoreSettings()
   const volume = calculateVolumeDiscount(
-    items.map((i) => ({ id: i.id, name: i.name, slug: i.slug, price: i.price, quantity: i.quantity, isUnit: isUnitProduct(i) })),
+    items.map((i) => ({ id: i.id, name: i.name, slug: i.slug, price: i.price, quantity: i.quantity, isUnit: isUnitProduct(i), isRoll: i.isRoll })),
     volumePricing.rows,
     volumePricing.settings
   )
@@ -158,10 +159,11 @@ export function CartSidebar({ open, onOpenChange }: CartSidebarProps) {
     ].filter(Boolean).join("\n")
 
     const message = `Hola, me gustaría hacer un pedido:\n\n${items
-      .map((item) => `• ${item.name}\n  Cantidad: ${item.quantity}\n  Precio: $${item.price.toLocaleString("es-CO")}\n  Subtotal: $${(item.price * item.quantity).toLocaleString("es-CO")}`)
+      .map((item) => `• ${item.name}\n  Cantidad: ${item.isRoll && Number(item.rollMeters) > 0 ? `${Math.round(item.quantity / Number(item.rollMeters))} rollo(s) cerrado(s), ${item.quantity} m` : item.quantity}\n  Precio: $${item.price.toLocaleString("es-CO")}\n  Subtotal: $${(item.price * item.quantity).toLocaleString("es-CO")}`)
       .join("\n\n")}\n\nTotal: $${finalPriceToPay.toLocaleString("es-CO")}\n\nMis datos:\n${datos}`
 
-    const waNumber = whatsappSettings?.whatsappNumber || "573159021516"
+    // Pedidos y carritos por WhatsApp (con código) → número de e-commerce
+    const waNumber = whatsappSettings?.ecommerceWhatsappNumber || ECOMMERCE_WHATSAPP_NUMBER
     // Se crea el pedido "WhatsApp" en el admin y su número + código de origen van en el mensaje
     openWhatsAppTracked({
       phone: waNumber,
@@ -274,10 +276,14 @@ export function CartSidebar({ open, onOpenChange }: CartSidebarProps) {
                             <Minus className="h-3 w-3" />
                           </Button>
                           <span className="text-sm font-light text-center flex-shrink-0 min-w-[3rem] px-2">
-                            {item.quantity} {(() => {
+                            {item.isRoll && Number(item.rollMeters) > 0 ? (() => {
+                              // Rollo cerrado: se suma o se quita de a un rollo
+                              const n = Math.round(item.quantity / Number(item.rollMeters))
+                              return `${n} ${n === 1 ? 'rollo' : 'rollos'} · ${item.quantity} m`
+                            })() : <>{item.quantity} {(() => {
                               const isUnit = isUnitProduct(item)
                               return isUnit ? (item.quantity === 1 ? 'unidad' : 'unidades') : (item.quantity === 1 ? 'metro' : 'metros')
-                            })()}
+                            })()}</>}
                           </span>
                           <Button
                             variant="outline"

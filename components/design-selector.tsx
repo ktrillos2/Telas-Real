@@ -55,7 +55,9 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
           ) ${searchFilter}] | order(_createdAt desc) [${start}...${end}] {
             _id,
             name,
-            "imageUrl": image.asset->url + "?auto=format&w=400&q=70",
+            // Vista grande, carrito y pedido en alta resolución; la galería usa una miniatura nítida
+            "imageUrl": image.asset->url + "?auto=format&w=1600&q=90",
+            "thumbUrl": image.asset->url + "?auto=format&w=420&h=420&fit=crop&q=85",
             category,
             subcategory
           },
@@ -196,7 +198,8 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
     client
       .fetch(
         groq`*[_type == "imagenSublimada" && _id == $id && isActive != false && !(_id in path("drafts.**"))][0]{
-          _id, name, "imageUrl": image.asset->url + "?auto=format&w=400&q=70", category, subcategory
+          _id, name, "imageUrl": image.asset->url + "?auto=format&w=1600&q=90",
+          "thumbUrl": image.asset->url + "?auto=format&w=420&h=420&fit=crop&q=85", category, subcategory
         }`,
         { id: initialDesignId }
       )
@@ -274,21 +277,22 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
             exit={{ opacity: 0, height: 0 }}
             className="mb-6 p-4 bg-muted/30 rounded-lg border border-primary/20 flex items-center gap-4"
           >
-            <div className="relative w-16 h-16 rounded-md overflow-hidden bg-white border border-border flex items-center justify-center">
+            <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-lg overflow-hidden bg-white border border-border flex items-center justify-center shrink-0">
               {selectedDesignId === "custom" ? (
                 <FileText className="h-8 w-8 text-primary" />
               ) : (
                 <Image
-                  src={designs.find(d => d._id === selectedDesignId)?.imageUrl || "/placeholder.svg"}
-                  alt="Selected"
+                  src={displayDesigns.find(d => d._id === selectedDesignId)?.thumbUrl || displayDesigns.find(d => d._id === selectedDesignId)?.imageUrl || "/placeholder.svg"}
+                  alt="Diseño elegido"
                   fill
                   className="object-cover"
+                  sizes="112px"
                 />
               )}
             </div>
             <div className="flex-1">
               <p className="font-medium text-sm">
-                {selectedDesignId === "custom" ? "Diseño Personalizado" : designs.find(d => d._id === selectedDesignId)?.name}
+                {selectedDesignId === "custom" ? "Diseño Personalizado" : displayDesigns.find(d => d._id === selectedDesignId)?.name}
               </p>
               <p className="text-xs text-muted-foreground">
                 {selectedDesignId === "custom" ? customFileName : "Seleccionado de la galería"}
@@ -301,7 +305,8 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
         )}
       </AnimatePresence>
 
-      <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-8 gap-3">
+      {/* Diseños grandes: 3 por fila en celular y 4-5 en escritorio (antes hasta 8 círculos pequeños) */}
+      <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-3">
         {/* Upload Button Card (Triggers Modal) */}
         <Dialog 
           open={isUploadModalOpen} 
@@ -314,7 +319,7 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
         >
           <DialogTrigger asChild>
             <div
-              className={`relative w-full h-full border-2 border-dashed rounded-full flex flex-col items-center justify-center p-1 cursor-pointer transition-all duration-300 aspect-square text-center gap-1 group
+              className={`relative w-full h-full border-2 border-dashed rounded-xl flex flex-col items-center justify-center p-1 cursor-pointer transition-all duration-300 aspect-square text-center gap-1 group
                 ${selectedDesignId === 'custom'
                   ? 'border-primary bg-primary/5 text-primary'
                   : 'border-border hover:border-primary/50 hover:bg-muted/50 text-muted-foreground hover:text-foreground'}`}
@@ -322,7 +327,7 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
               <div className="p-1.5 rounded-full bg-muted group-hover:bg-background transition-colors">
                 <Upload className="h-4 w-4" />
               </div>
-              <div className="space-y-0 text-[10px] leading-tight">
+              <div className="space-y-0 text-xs leading-tight">
                 <p className="font-semibold">Subir</p>
                 <p className="opacity-70">diseño</p>
               </div>
@@ -489,7 +494,7 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
         {/* Loading State */}
         {loading ? (
           Array.from({ length: 11 }).map((_, i) => (
-            <div key={i} className="aspect-square bg-muted animate-pulse rounded-full" />
+            <div key={i} className="aspect-square bg-muted animate-pulse rounded-xl" />
           ))
         ) : (
           /* Designs Grid */
@@ -497,20 +502,20 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
             <div
               key={design._id}
               onClick={() => handleSelect(design)}
-              className={`relative group cursor-pointer rounded-full overflow-hidden border-2 aspect-square transition-all
+              className={`relative group cursor-pointer rounded-xl overflow-hidden border-2 aspect-square transition-all bg-muted
                     ${selectedDesignId === design._id ? 'border-primary ring-2 ring-primary/20 scale-95' : 'border-transparent hover:border-border'}`}
             >
               <Image
-                src={design.imageUrl}
+                src={design.thumbUrl || design.imageUrl}
                 alt={design.name}
                 fill
                 className="object-cover transition-transform group-hover:scale-105"
-                sizes="(max-width: 768px) 33vw, 15vw"
+                sizes="(max-width: 768px) 33vw, 160px"
               />
 
               {/* Overlay Info */}
               <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-center items-center p-1 text-white text-center">
-                <p className="text-[9px] font-medium line-clamp-2 leading-tight">{design.name}</p>
+                <p className="text-[11px] font-medium line-clamp-2 leading-tight">{design.name}</p>
               </div>
 
               {/* Selected Check */}

@@ -10,6 +10,9 @@ import { ProductReviews } from "@/components/product-reviews"
 import { ProductCard } from "@/components/product-card"
 import { DesignSelector } from "@/components/design-selector"
 import { VolumePriceTable } from "@/components/volume-price-table"
+import { RollPurchase, SaleModeToggle, type SaleMode } from "@/components/roll-purchase"
+import { useVolumePricing } from "@/lib/hooks/use-volume-pricing"
+import { matchPriceRow, rollInfo, rollQuote, ROLL_NAME_SUFFIX } from "@/lib/volume-pricing"
 import { EventTagBadge } from "@/components/event-tag-badge"
 import { effectiveSalePrice } from "@/lib/promotions"
 import { badgeInlineStyle, hasBadgeStyle } from "@/lib/badge-style"
@@ -172,6 +175,9 @@ export default function ClientProductView({ product, featuredProducts, initialRe
         ? initialReviews.reduce((acc: number, r: any) => acc + (r.rating || 5), 0) / reviewsCount
         : 5.0;
     const [quantity, setQuantity] = useState(1)
+    // Venta por rollo cerrado: "Por metros" o "Rollo cerrado" y cuántos rollos
+    const [saleMode, setSaleMode] = useState<SaleMode>("meters")
+    const [rolls, setRolls] = useState(1)
     const [selectedImageIndex, setSelectedImageIndex] = useState(0)
     const mobileSliderRef = useRef<HTMLDivElement>(null)
     const swatchesContainerRef = useRef<HTMLDivElement>(null)
@@ -395,7 +401,8 @@ export default function ClientProductView({ product, featuredProducts, initialRe
         : product.is_in_stock
 
     const { addItem } = useCart()
-    const whatsappNumber = homeData?.whatsappSettings?.whatsappNumber || "573159021516"
+    // El botón de WhatsApp de la ficha manda el mensaje con código → número de e-commerce
+    const whatsappNumber = homeData?.whatsappSettings?.ecommerceWhatsappNumber || "573159021516"
 
     const eventSettings = homeData?.eventSettings
     const isEventActive = () => {
@@ -449,6 +456,26 @@ export default function ClientProductView({ product, featuredProducts, initialRe
         return /hilo/i.test(name) || /hilo/i.test(slug) || inSlugs || inCats || (isUnit && !/tijera/i.test(name || slug))
     }, [product, isUnit])
 
+    // Rollo cerrado (lista de precios por volumen): se cobra desde el 2º precio y mejora con más rollos
+    const volumePricing = useVolumePricing()
+    const variantName = selectedColorVariant ? `${product.name} (${selectedColorVariant.name})` : product.name
+    const roll = isUnit || isHilo
+        ? null
+        : rollInfo(
+            matchPriceRow(volumePricing.rows, {
+                id: selectedColorVariant?.id || product.id,
+                name: variantName,
+                slug: selectedColorVariant?.slug || product.slug,
+                isSublimated: isSublimadoProduct(),
+            }),
+            volumePricing.settings
+        )
+    const isRollMode = saleMode === "roll" && !!roll
+    const cartUnitPrice = activeSalePrice > 0 && activeSalePrice < activeRegularPrice ? activeSalePrice : activeRegularPrice
+    const rollQ = isRollMode && roll ? rollQuote(roll, rolls, volumePricing.settings, cartUnitPrice) : null
+    /** Metros (o unidades) que se compran: en rollo cerrado, rollos × metros del rollo */
+    const purchaseQuantity = rollQ ? rollQ.meters : quantity
+
     // Extraer el rendimiento y precio por kilo (priorizando el producto individual, con fallback a su categoría)
     const categoryWithDetails = isUnit ? null : product?.categories?.find((c: any) => c.rendimiento || c.pricePerKilo);
     const rendimientoAttr = isUnit ? undefined : (product?.rendimiento || categoryWithDetails?.rendimiento);
@@ -493,10 +520,13 @@ export default function ClientProductView({ product, featuredProducts, initialRe
         const price = selectedColorVariant?.sale_price || selectedColorVariant?.price || product.sale_price || product.price || 0
         const unit = isUnit ? (quantity === 1 ? "unidad" : "unidades") : "metros"
         const variantText = selectedColorVariant ? `\nColor: ${selectedColorVariant.name}` : ""
+        const quantityText = rollQ
+            ? `${rollQ.rolls} ${rollQ.rolls === 1 ? "rollo cerrado" : "rollos cerrados"} (≈ ${rollQ.meters} metros)`
+            : `${quantity} ${unit}`
 
         let message = `Hola, me gustaría información sobre:\n` +
             `Producto: ${product.name}${variantText}\n` +
-            `Cantidad: ${quantity} ${unit}\n` +
+            `Cantidad: ${quantityText}\n` +
             `Precio: $${price.toLocaleString()}`
 
         if (pricePerKilo && !isUnit) {
@@ -540,7 +570,7 @@ export default function ClientProductView({ product, featuredProducts, initialRe
         }
 
         // Validación de cantidad mínima para diseños personalizados
-        if (selectedDesign?.isCustom && quantity < 10) {
+        if (selectedDesign?.isCustom && purchaseQuantity < 10) {
             toast.custom((t: any) => (
                 <div className="flex items-center gap-3 w-full bg-white dark:bg-zinc-900 border border-border p-4 rounded-xl shadow-lg animate-fade-in border-l-4 border-l-red-500">
                     <div className="h-12 w-12 flex-shrink-0">
@@ -571,11 +601,12 @@ export default function ClientProductView({ product, featuredProducts, initialRe
             }
         }
 
-        const finalName = selectedDesign
+        const baseName = selectedDesign
             ? `${product.name} - ${selectedDesign.isCustom ? 'Diseño Personalizado' : selectedDesign.category}`
             : selectedColorVariant
             ? `${product.name} (${selectedColorVariant.name})`
             : product.name
+        const finalName = rollQ && roll ? `${baseName}${ROLL_NAME_SUFFIX}` : baseName
 
         const finalImage = selectedDesign?.isCustom
             ? (product.images[0]?.src || product.image || "/placeholder.svg")
@@ -598,8 +629,9 @@ export default function ClientProductView({ product, featuredProducts, initialRe
             categorySlugs: [
                 ...promoCategorySlugs,
                 ...(isUnit ? (/tijera/i.test(product.name || product.slug || '') ? ['tijeras'] : ['hilos']) : [])
-            ]
-        }, quantity)
+            ],
+            ...(rollQ && roll ? { isRoll: true, rollMeters: roll.meters } : {})
+        }, purchaseQuantity)
 
         if (redirect) {
             router.push('/checkout')
@@ -607,6 +639,7 @@ export default function ClientProductView({ product, featuredProducts, initialRe
             // El aviso es el globito "¡Agregado al carrito!" sobre el ícono del carrito (CartAddedBubble)
 
             setQuantity(1)
+            setRolls(1)
         }
     }
 
@@ -1223,7 +1256,7 @@ export default function ClientProductView({ product, featuredProducts, initialRe
 
                             <div className="space-y-6">
                                 {/* Precio por volumen (lista PRECIOS WEB, editable en Sanity) */}
-                                {!isUnit && (
+                                {!isUnit && !isRollMode && (
                                     <VolumePriceTable
                                         productId={selectedColorVariant?.id || product.id}
                                         name={selectedColorVariant ? `${product.name} (${selectedColorVariant.name})` : product.name}
@@ -1233,6 +1266,34 @@ export default function ClientProductView({ product, featuredProducts, initialRe
                                         yieldFallback={yieldValueFromSanity}
                                     />
                                 )}
+                                {roll && (
+                                    <SaleModeToggle
+                                        mode={isRollMode ? "roll" : "meters"}
+                                        onChange={setSaleMode}
+                                        roll={roll}
+                                        disabled={!isCurrentVariantInStock || isDemoProduct}
+                                    />
+                                )}
+                                {rollQ && roll ? (
+                                    <div>
+                                        <RollPurchase
+                                            roll={roll}
+                                            quote={rollQ}
+                                            rolls={rollQ.rolls}
+                                            onRollsChange={setRolls}
+                                            disabled={!isCurrentVariantInStock || isDemoProduct}
+                                        />
+                                        <div className="mt-4 mb-2">
+                                            <p className="text-3xl font-bold text-black">Total: ${rollQ.total.toLocaleString("es-CO")}</p>
+                                            {rollQ.before > 0 && (
+                                                <p className="text-lg text-muted-foreground line-through">Antes: ${rollQ.before.toLocaleString("es-CO")}</p>
+                                            )}
+                                            <p className="mt-1 text-sm text-muted-foreground">
+                                                {rollQ.rolls} {rollQ.rolls === 1 ? "rollo" : "rollos"} · ≈ {rollQ.meters.toLocaleString("es-CO")} m a ${rollQ.pricePerMeter.toLocaleString("es-CO")}/m ({rollQ.label}). Los metros son aproximados: dependen del peso real del rollo.
+                                            </p>
+                                        </div>
+                                    </div>
+                                ) : (
                                 <div>
                                     <Label htmlFor="quantity" className="text-base font-normal mb-2 block">
                                         {isUnit ? "Unidades:" : "Metros:"}
@@ -1290,6 +1351,7 @@ export default function ClientProductView({ product, featuredProducts, initialRe
                                         />
                                     )}
                                 </div>
+                                )}
 
 
                                 {isSublimadoProduct() && (

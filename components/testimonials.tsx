@@ -139,9 +139,9 @@ export function Testimonials() {
   }
 
   return (
-    <section id="testimonios" className="py-10 md:py-12 bg-muted/30 scroll-mt-24 md:scroll-mt-32">
+    <section id="testimonios" className="py-8 md:py-10 bg-muted/30 scroll-mt-24 md:scroll-mt-32">
       <div className="container mx-auto px-4">
-        <div className="text-center mb-8 md:mb-10">
+        <div className="text-center mb-6 md:mb-8">
           <h2 className="text-3xl md:text-4xl font-bold mb-3 text-balance text-primary">Qué Dicen Nuestros Clientes</h2>
           <p className="text-lg text-muted-foreground text-pretty max-w-2xl mx-auto">
             Valoraciones reales de clientes satisfechos en todo Colombia

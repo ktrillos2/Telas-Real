@@ -36,7 +36,7 @@ export function VolumePricingTool() {
     setLoading(true)
     const data = await client.fetch(`{
       "rows": *[_type == "priceListItem" && !(_id in path("drafts.**"))] | order(name asc){
-        _id, reference, name, tipo, yieldPerKg, retail, medio, alto, premium, matchTerms, isActive, sheetStatus, notes,
+        _id, reference, name, tipo, yieldPerKg, retail, medio, alto, premium, rollKg, matchTerms, isActive, sheetStatus, notes,
         "extraProductIds": extraProducts[]._ref, "excludedProductIds": excludedProducts[]._ref
       },
       "products": *[_type == "product" && !(_id in path("drafts.**")) && !(title match "*hilo*" || title match "*tijera*")] | order(title asc){

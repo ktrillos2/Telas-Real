@@ -1,4 +1,4 @@
-import { createClient } from "next-sanity"
+import { createClient, stegaClean } from "next-sanity"
 import { apiVersion, dataset, projectId } from "@/sanity/env"
 import { cachedClient } from "@/sanity/lib/client"
 import { PRICE_LIST_QUERY, mergeVolumeSettings, type PriceListRow, type VolumeSettings } from "@/lib/volume-pricing"
@@ -60,7 +60,10 @@ async function ensureSeeded(): Promise<boolean> {
 export async function getVolumePricing(opts: { fresh?: boolean } = {}): Promise<{ rows: PriceListRow[]; settings: VolumeSettings }> {
   const created = await ensureSeeded()
   try {
-    const data: any = opts.fresh || created ? await writeClient.fetch(PRICE_LIST_QUERY) : await cachedClient.fetch(PRICE_LIST_QUERY)
+    const raw: any = opts.fresh || created ? await writeClient.fetch(PRICE_LIST_QUERY) : await cachedClient.fetch(PRICE_LIST_QUERY)
+    // stegaClean: en desarrollo y en las vistas previas de Vercel Sanity agrega caracteres invisibles
+    // a los textos y ninguna palabra de la lista coincidía con las telas
+    const data: any = stegaClean(raw)
     return { rows: data?.rows || [], settings: mergeVolumeSettings(data?.settings) }
   } catch (err) {
     console.error("[precios por volumen] Error leyendo la lista:", err)

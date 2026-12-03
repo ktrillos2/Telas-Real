@@ -177,7 +177,10 @@ export function calculatePromotionDiscount(
   result.threadCount = threadCount
 
   let discount = 0
-  if (isPercentagePromo) {
+  if (isPercentagePromo && baseIsAutomaticPrice(settings)) {
+    // El % base ya va en el precio de cada tela (tienda, ficha y carrito): no se descuenta otra vez
+    discount = 0
+  } else if (isPercentagePromo) {
     const tiers = settings.tiers
     if (tiers && tiers.length > 0) {
       let matchedTier: PromotionTier | null = null
@@ -242,6 +245,19 @@ export function isPriceTier(t: PromotionTier | null | undefined): boolean {
   )
 }
 
+/**
+ * El "Porcentaje de Descuento Base" también es precio automático (rebaja el precio de todas las telas
+ * participantes en la tienda, la ficha y el carrito) cuando la promoción es en % y no tiene mecánicas por
+ * kilos o combo. Antes solo se descontaba al final del carrito y las telas seguían mostrando el precio normal.
+ */
+export function baseIsAutomaticPrice(settings: PromotionSettings | null | undefined): boolean {
+  if (!settings) return false
+  const isPercentage =
+    settings.discountType === "percentage" || (!settings.discountType && !settings.discountNoPromo && !!settings.discountPercentage)
+  if (!isPercentage || !(Number(settings.discountPercentage) > 0)) return false
+  return !(settings.tiers || []).some((t) => !isPriceTier(t))
+}
+
 const hasList = (l?: string[] | null) => Array.isArray(l) && l.filter(Boolean).length > 0
 const inList = (l: string[] | null | undefined, product: { slug?: string; categorySlugs?: string[] }) =>
   (!!product.slug && (l || []).includes(product.slug)) || (product.categorySlugs || []).some((c) => (l || []).includes(c))
@@ -257,6 +273,12 @@ export function eventPercentFor(
 ): number {
   if (!settings || !isPromotionActive(settings, now)) return 0
   const tiers = (settings.tiers || []).filter(isPriceTier)
+  // % base como mecánica general (usa las categorías/productos del evento; vacías = todas las telas)
+  // (los hilos quedan por fuera, como en el descuento del carrito)
+  const isThread = /hilo/i.test(product.slug || "") || (product.categorySlugs || []).some((c) => /hilo/i.test(c))
+  if (baseIsAutomaticPrice(settings) && !isThread) {
+    tiers.push({ name: settings.eventTag || settings.title, discountType: "percentage", discountValue: Number(settings.discountPercentage) })
+  }
   if (!tiers.length) return 0
   const own = tiers.filter((t) => hasList(t.applicableCategories) || hasList(t.applicableProducts))
   const ownMatch = own.filter((t) => inList([...(t.applicableCategories || []), ...(t.applicableProducts || [])], product))

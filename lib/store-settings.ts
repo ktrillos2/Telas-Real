@@ -9,6 +9,8 @@ export interface MenuLink {
   label: string
   url: string
   highlight?: boolean
+  /** Sub-opciones del enlace en el menú */
+  children?: MenuLink[]
 }
 
 export interface StoreSettings {
@@ -77,13 +79,16 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
 export const STORE_SETTINGS_QUERY = `*[_id == "storeSettings"][0]{
   codMin, codMax, aiEnabled, aiWelcome, aiSuggestions, showCommercialCollections, showWhatsappCheckout, showAddedBubble,
   homeSeoEnabled, homeSeoTitle, homeSeoText, "homeSeoLinks": homeSeoLinks[]{ label, url },
-  "interestLinks": interestLinks[]{ label, url, highlight },
-  "aboutLinks": aboutLinks[]{ label, url, highlight }
+  "interestLinks": interestLinks[]{ label, url, highlight, "children": children[]{ label, url } },
+  "aboutLinks": aboutLinks[]{ label, url, highlight, "children": children[]{ label, url } }
 }`
 
 const cleanLinks = (v: any): MenuLink[] | null =>
   Array.isArray(v) && v.length
-    ? v.filter((l) => l?.label && l?.url).map((l) => ({ label: String(l.label), url: String(l.url), highlight: !!l.highlight }))
+    ? v.filter((l) => l?.label && l?.url).map((l) => {
+        const children = cleanLinks(l.children)
+        return { label: String(l.label), url: String(l.url), highlight: !!l.highlight, ...(children ? { children } : {}) }
+      })
     : null
 
 export function mergeStoreSettings(doc: any): StoreSettings {

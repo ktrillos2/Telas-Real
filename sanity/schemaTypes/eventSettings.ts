@@ -61,7 +61,7 @@ export const eventSettings = defineType({
             title: 'Porcentaje de Descuento Base (%)',
             type: 'number',
             initialValue: 3.5,
-            description: 'Porcentaje a descontar sobre las telas participantes (ej: 3.5 para 3.5%, 5 para 5%). Se aplica cuando no hay mecánicas por rango o como base.',
+            description: 'Porcentaje a descontar sobre las telas participantes (ej: 3.5 para 3.5%, 5 para 5%). Sin mecánicas por kilos ni combo, este % rebaja de una vez el precio de TODAS las telas participantes (categorías y productos de abajo; vacíos = todas las telas, sin hilos) en la tienda, la ficha, el carrito y Google. Con mecánicas por kilos, se usa como base en el carrito.',
             hidden: ({ parent }) => parent?.discountType === 'fixed'
         }),
         defineField({

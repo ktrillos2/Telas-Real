@@ -92,7 +92,7 @@ export const abandonedCartSettings = defineType({
       type: 'text',
       rows: 5,
       group: 'messages',
-      description: 'Variables: {nombre} {productos} {total} {link} {cupon} {descuento}. En SMS se envía una versión corta automáticamente.',
+      description: 'Variables: {nombre} {productos} {total} {link} {cupon} {descuento} {whatsapp}. {whatsapp} = chat con el WhatsApp de e-commerce con el cupón ya escrito (si no lo pones, se agrega al final). En SMS se envía una versión corta automáticamente.',
       initialValue:
         'Hola {nombre} 👋 Vimos que dejaste tus telas en el carrito de Telas Real:\n{productos}\n\nTotal: {total}. Las guardamos para ti, termina tu compra aquí 👉 {link}',
     }),
@@ -102,7 +102,7 @@ export const abandonedCartSettings = defineType({
       type: 'text',
       rows: 5,
       group: 'messages',
-      description: 'Variables: {nombre} {productos} {total} {link} {cupon} {descuento}.',
+      description: 'Variables: {nombre} {productos} {total} {link} {cupon} {descuento} {whatsapp}. {whatsapp} = chat con el WhatsApp de e-commerce (Configuración de WhatsApp) con el cupón ya escrito; si no lo pones, se agrega al final.',
       initialValue:
         'Hola {nombre}, tus telas siguen esperándote 🧵 Para que te animes, te regalamos {descuento} de descuento con el cupón *{cupon}* (válido por poco tiempo). Ya está aplicado en este enlace 👉 {link}',
     }),

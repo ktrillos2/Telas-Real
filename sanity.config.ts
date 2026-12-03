@@ -24,6 +24,8 @@ import { SmsSender } from './sanity/components/SmsSender'
 import WholesaleManagerWrapper from './sanity/components/WholesaleManager'
 import { ChartBar, Star, Edit, Calculator, MessageSquare, Users, Layers, Scale } from 'lucide-react'
 import { VolumePricingTool } from './sanity/components/VolumePricingTool'
+import { DuplicateForDateAction } from './sanity/components/DuplicateForDateAction'
+import { COMMERCIAL_DATES, nextSeasonDates } from './lib/commercial-dates'
 
 // Documentos únicos del admin (los .documentId(...) de sanity/structure.ts)
 const SINGLETON_IDS = new Set([
@@ -57,6 +59,30 @@ export default defineConfig({
             }
           : t
       ),
+      // "+ → Colección de Halloween / Madres / Mundial…": colección precargada con textos, colores, fechas y etiqueta
+      ...COMMERCIAL_DATES.map((d) => ({
+        id: `commercialCollection-${d.id}`,
+        title: `Colección de ${d.name}`,
+        schemaType: 'commercialCollection',
+        value: () => ({
+          title: d.title,
+          highlight: d.highlight,
+          subtitle: d.subtitle,
+          slug: {
+            _type: 'slug',
+            current: d.title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''),
+          },
+          theme: d.theme,
+          isActive: true,
+          showOnHome: true,
+          homeOrder: 1,
+          showBanner: true,
+          bannerStyle: 'muestrario',
+          buttonText: 'Ver todas las telas',
+          designTags: [d.id],
+          ...nextSeasonDates(d),
+        }),
+      })),
       {
         id: 'imagenSublimada-by-category',
         title: 'Imagen Sublimada por Categoría',
@@ -75,6 +101,10 @@ export default defineConfig({
       // Antes se podía borrar "Gestión de Popups" y la web se quedaba sin popups.
       if (context.documentId && SINGLETON_IDS.has(context.documentId.replace(/^drafts\./, ''))) {
         return prev.filter((action: any) => !['delete', 'duplicate', 'unpublish'].includes(action.action))
+      }
+      // Colecciones de temporada: "Duplicar para otra fecha" (Halloween, Madres, Mundial…)
+      if (context.schemaType === 'commercialCollection') {
+        return [...prev, DuplicateForDateAction]
       }
       // Prevent deleting the 'hilos' and 'tijeras' categories
       if (context.schemaType === 'category' && context.documentId && ['cat-hilos', 'cat-tijeras'].includes(context.documentId)) {

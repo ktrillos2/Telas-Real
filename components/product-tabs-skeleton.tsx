@@ -1,8 +1,8 @@
 export function ProductTabsSkeleton() {
     return (
-        <section className="py-16 bg-muted/30">
+        <section className="pt-8 md:pt-10 bg-muted/30">
             <div className="container mx-auto px-4">
-                <div className="text-center mb-12">
+                <div className="text-center mb-6 md:mb-8">
                     <div className="h-9 w-64 bg-muted/60 rounded-lg mx-auto mb-4 animate-pulse" />
                     <div className="h-5 w-80 bg-muted/40 rounded-lg mx-auto animate-pulse" />
                 </div>

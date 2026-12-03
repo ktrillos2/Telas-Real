@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useClient } from 'sanity'
-import { LayoutGrid } from 'lucide-react'
+import { LayoutGrid, Tag } from 'lucide-react'
+import { DESIGN_TAG_OPTIONS } from '../../lib/commercial-dates'
 
 /**
  * Panel de la herramienta "Diseños Sublimados": agrega los diseños seleccionados como tarjetas
- * de una Colección Comercial (ej. "Telas para Navidad"), apuntando a la tela sublimada elegida.
+ * de una Colección Comercial (ej. "Telas para Navidad"), apuntando a la tela sublimada elegida o, en
+ * "Automático", cada diseño a su propia tela (se pueden mezclar diseños de distintas telas).
  * No crea productos ni duplica inventario: cada tarjeta enlaza a la ficha con el diseño preseleccionado.
  */
 
@@ -29,6 +31,7 @@ export function AddToCollectionPanel({ selectedIds, designs }: Props) {
   const [subtitle, setSubtitle] = useState('')
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const [tag, setTag] = useState('')
 
   const load = async () => {
     const [cols, prods] = await Promise.all([
@@ -66,33 +69,27 @@ export function AddToCollectionPanel({ selectedIds, designs }: Props) {
     })
   }, [selectedIds, designs])
 
-  // Sugiere la tela cuya categoría de diseños coincide con la de los diseños seleccionados
-  useEffect(() => {
-    if (productId || selected.length === 0 || products.length === 0) return
-    const counts = new Map<string, number>()
-    for (const d of selected) counts.set(norm(d.category), (counts.get(norm(d.category)) || 0) + 1)
-    const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
-    const match = products.find((p) => top && [norm(p.designCategory), norm(p.customDesignCategory)].includes(top))
-    if (match) setProductId(match._id)
-  }, [selected, products, productId])
+  // productId vacío = Automático: cada diseño va a la tela de su categoría (la web la resuelve sola)
+  const mixedFabrics = useMemo(() => new Set(selected.map((d) => norm(d.category))).size > 1, [selected])
 
   const handleAdd = async () => {
     setMessage(null)
     const col = collections.find((c) => c.baseId === collectionId)
-    if (!col || !productId || selected.length === 0) return
+    if (!col || selected.length === 0) return
     setSaving(true)
     try {
       // Se edita el borrador si lo hay (lo que el admin está viendo); si no, el documento publicado
       const targetId = col.hasDraft ? `drafts.${col.baseId}` : col.baseId
       const current = await client.fetch(`*[_id == $id][0]{ "items": items[]{ "p": product._ref, "d": design._ref } }`, { id: targetId })
-      const existing = new Set((current?.items || []).map((i: any) => `${i.p}|${i.d}`))
+      const existing = new Set((current?.items || []).map((i: any) => `${i.p || ''}|${i.d}`))
+      const designsIn = new Set((current?.items || []).map((i: any) => i.d).filter(Boolean))
       const newItems = selected
-        .filter((d) => !existing.has(`${productId}|${bareId(d._id)}`))
+        .filter((d) => (productId ? !existing.has(`${productId}|${bareId(d._id)}`) : !designsIn.has(bareId(d._id))))
         .map((d) => ({
           _key: randomKey(),
           _type: 'collectionItem',
           kind: 'design',
-          product: { _type: 'reference', _ref: productId, _weak: true },
+          ...(productId ? { product: { _type: 'reference', _ref: productId, _weak: true } } : {}),
           design: { _type: 'reference', _ref: bareId(d._id), _weak: true },
           ...(subtitle.trim() ? { subtitle: subtitle.trim() } : {}),
         }))
@@ -115,7 +112,33 @@ export function AddToCollectionPanel({ selectedIds, designs }: Props) {
     }
   }
 
-  const disabled = saving || !collectionId || !productId || selected.length === 0
+  // Etiquetar los diseños seleccionados (de cualquier tela) con una fecha comercial: las colecciones que
+  // usan esa etiqueta ("Agregar solos los diseños de estas fechas") los muestran sin agregarlos uno a uno
+  const handleTag = async (remove = false) => {
+    if (!tag || selected.length === 0) return
+    setMessage(null)
+    setSaving(true)
+    try {
+      const ids = selected.map((d) => bareId(d._id))
+      const docs: Array<{ _id: string; tags?: string[] }> = await client.fetch(`*[_id in $ids]{ _id, tags }`, { ids })
+      const tx = client.transaction()
+      for (const d of docs) {
+        const current = (d.tags || []).filter(Boolean)
+        const next = remove ? current.filter((t) => t !== tag) : Array.from(new Set([...current, tag]))
+        tx.patch(d._id, (p) => p.set({ tags: next }))
+      }
+      await tx.commit()
+      const label = DESIGN_TAG_OPTIONS.find((o) => o.value === tag)?.title || tag
+      setMessage({ ok: true, text: `${docs.length} diseño(s) ${remove ? 'sin' : 'con'} la etiqueta "${label}".` })
+    } catch (e: any) {
+      console.error(e)
+      setMessage({ ok: false, text: `No se pudo etiquetar: ${e?.message || e}` })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const disabled = saving || !collectionId || selected.length === 0
   const field: React.CSSProperties = {
     width: '100%', padding: '10px 12px', borderRadius: '6px', border: '1px solid #d1d5db',
     color: '#111827', backgroundColor: 'white', boxSizing: 'border-box',
@@ -155,7 +178,7 @@ export function AddToCollectionPanel({ selectedIds, designs }: Props) {
             <div>
               <label style={label}>Tela sublimada</label>
               <select value={productId} onChange={(e) => setProductId(e.target.value)} style={field}>
-                <option value="">Elegir tela…</option>
+                <option value="">Automático: cada diseño con su propia tela</option>
                 {products.map((p) => (
                   <option key={p._id} value={p._id}>
                     {p.title}
@@ -177,6 +200,7 @@ export function AddToCollectionPanel({ selectedIds, designs }: Props) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '0.875rem', fontWeight: 600, color: selected.length ? '#1e40af' : '#6b7280' }}>
               {selected.length} diseño(s) seleccionados
+              {mixedFabrics && productId ? ' · ojo: son de varias telas, "Automático" deja cada uno en la suya' : ''}
             </span>
             <button
               onClick={handleAdd}
@@ -191,6 +215,46 @@ export function AddToCollectionPanel({ selectedIds, designs }: Props) {
           </div>
         </>
       )}
+
+      <div style={{ borderTop: '1px solid #e5e7eb', marginTop: '18px', paddingTop: '16px' }}>
+        <label style={label}>
+          <Tag size={12} style={{ verticalAlign: '-1px', marginRight: '4px' }} />
+          Etiquetar por fecha comercial (sin importar la tela)
+        </label>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <select value={tag} onChange={(e) => setTag(e.target.value)} style={{ ...field, width: 'auto', minWidth: '220px' }}>
+            <option value="">Elegir fecha / etiqueta…</option>
+            {DESIGN_TAG_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.title}
+              </option>
+            ))}
+          </select>
+          <button
+            onClick={() => handleTag(false)}
+            disabled={saving || !tag || selected.length === 0}
+            style={{
+              backgroundColor: '#1d4ed8', color: 'white', padding: '10px 16px', borderRadius: '6px', border: 'none', fontWeight: 600,
+              cursor: saving || !tag || selected.length === 0 ? 'not-allowed' : 'pointer', opacity: saving || !tag || selected.length === 0 ? 0.6 : 1,
+            }}
+          >
+            Etiquetar {selected.length || ''} diseño(s)
+          </button>
+          <button
+            onClick={() => handleTag(true)}
+            disabled={saving || !tag || selected.length === 0}
+            style={{
+              backgroundColor: 'white', color: '#374151', padding: '10px 16px', borderRadius: '6px', border: '1px solid #d1d5db',
+              cursor: saving || !tag || selected.length === 0 ? 'not-allowed' : 'pointer', opacity: saving || !tag || selected.length === 0 ? 0.6 : 1,
+            }}
+          >
+            Quitar etiqueta
+          </button>
+        </div>
+        <p style={{ margin: '8px 0 0', fontSize: '0.8rem', color: '#6b7280' }}>
+          Las colecciones con esa fecha en "Agregar solos los diseños de estas fechas" muestran estos diseños, cada uno con su propia tela.
+        </p>
+      </div>
 
       {message && (
         <p

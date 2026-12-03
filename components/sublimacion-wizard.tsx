@@ -133,7 +133,9 @@ export function SublimacionWizard({
           "items": *[_type == "imagenSublimada" && isActive != false ${categoryFilter} ${searchFilter}] | order(_createdAt desc) [${start}...${end}] {
             _id,
             name,
-            "imageUrl": image.asset->url + "?auto=format&w=350&q=75",
+            // Alta resolución para la vista previa y el pedido; miniatura nítida para la galería
+            "imageUrl": image.asset->url + "?auto=format&w=1600&q=90",
+            "thumbUrl": image.asset->url + "?auto=format&w=360&h=360&fit=crop&q=85",
             category,
             subcategory
           },
@@ -613,26 +615,26 @@ export function SublimacionWizard({
                 </div>
               )}
 
-              {/* Circular Designs Grid (Compact & Minimalist) */}
-              <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2 sm:gap-2.5">
+              {/* Galería de diseños (más grandes: antes hasta 12 círculos pequeños por fila) */}
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5 sm:gap-3">
                 {/* UPLOAD CUSTOM BUTTON */}
                 <div
                   onClick={() => setIsUploadModalOpen(true)}
-                  className={`relative w-full border-2 border-dashed rounded-full flex flex-col items-center justify-center p-1 cursor-pointer transition-colors aspect-square text-center gap-0.5 group ${
+                  className={`relative w-full border-2 border-dashed rounded-xl flex flex-col items-center justify-center p-1 cursor-pointer transition-colors aspect-square text-center gap-0.5 group ${
                     selectedDesign?.isCustom 
                       ? 'border-primary bg-primary/10 text-primary' 
                       : 'border-border/80 hover:border-primary hover:bg-muted/30 text-muted-foreground hover:text-foreground'
                   }`}
                   title="Subir diseño personalizado"
                 >
-                  <Upload className="h-3.5 w-3.5" />
-                  <span className="text-[8px] font-medium leading-none">Subir</span>
+                  <Upload className="h-4 w-4" />
+                  <span className="text-[11px] font-medium leading-none">Subir</span>
                 </div>
 
                 {/* Loading state */}
                 {loadingDesigns ? (
                   Array.from({ length: 23 }).map((_, i) => (
-                    <div key={i} className="aspect-square bg-muted/40 animate-pulse rounded-full" />
+                    <div key={i} className="aspect-square bg-muted/40 animate-pulse rounded-xl" />
                   ))
                 ) : (
                   designs.map((d) => {
@@ -648,21 +650,21 @@ export function SublimacionWizard({
                           isCustom: false
                         })}
                         title={d.name || "Diseño"}
-                        className={`relative group cursor-pointer rounded-full overflow-hidden border aspect-square transition-all ${
+                        className={`relative group cursor-pointer rounded-xl overflow-hidden border aspect-square bg-muted transition-all ${
                           isSelected ? 'border-primary ring-2 ring-primary/40 scale-95 shadow-sm' : 'border-transparent hover:border-border hover:scale-105'
                         }`}
                       >
                         <Image
-                          src={d.imageUrl}
+                          src={d.thumbUrl || d.imageUrl}
                           alt={d.name || "Diseño"}
                           fill
                           className="object-cover"
-                          sizes="(max-width: 768px) 15vw, 8vw"
+                          sizes="(max-width: 768px) 33vw, 160px"
                         />
                         {isSelected && (
                           <div className="absolute inset-0 bg-primary/25 flex items-center justify-center">
                             <div className="bg-primary text-white p-0.5 rounded-full shadow">
-                              <Check className="h-2.5 w-2.5 stroke-[3]" />
+                              <Check className="h-3.5 w-3.5 stroke-[3]" />
                             </div>
                           </div>
                         )}

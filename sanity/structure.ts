@@ -1,5 +1,6 @@
 import { Image, Users, Folder, Building2, Settings, History, LifeBuoy, Briefcase, Star } from 'lucide-react'
 import type { StructureResolver } from 'sanity/structure'
+import { COMMERCIAL_DATES } from '../lib/commercial-dates'
 
 export const structure: StructureResolver = (S, context) =>
   S.list()
@@ -200,11 +201,16 @@ export const structure: StructureResolver = (S, context) =>
                     .defaultOrdering([{ field: 'isActive', direction: 'desc' }, { field: 'title', direction: 'asc' }])
                 ),
               S.listItem()
-                .title('🎄 Colecciones Comerciales (Navidad…)')
+                .title('🗓️ Colecciones de temporada (Navidad, Halloween, Madres…)')
                 .child(
                   S.documentTypeList('commercialCollection')
-                    .title('Colecciones Comerciales')
+                    .title('Colecciones de temporada')
                     .defaultOrdering([{ field: 'homeOrder', direction: 'asc' }, { field: '_createdAt', direction: 'desc' }])
+                    // "+": colección en blanco o precargada para cada fecha comercial
+                    .initialValueTemplates([
+                      S.initialValueTemplateItem('commercialCollection'),
+                      ...COMMERCIAL_DATES.map((d) => S.initialValueTemplateItem(`commercialCollection-${d.id}`)),
+                    ])
                 ),
               S.listItem()
                 .title('🛒 Recuperación de carritos abandonados')

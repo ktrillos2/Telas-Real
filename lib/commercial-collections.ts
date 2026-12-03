@@ -2,14 +2,15 @@ import { groq, stegaClean } from "next-sanity"
 import { cachedClient, client } from "@/sanity/lib/client"
 import { urlFor } from "@/sanity/lib/image"
 import { productPublicPath } from "@/lib/product-url"
+import { COLLECTION_THEMES, designHasTag, normalizeTag, tagAliases, type CollectionTheme } from "@/lib/commercial-dates"
+
+export type { CollectionTheme } from "@/lib/commercial-dates"
 
 /**
  * Colecciones comerciales de temporada (ej. "Telas para Navidad").
  * Cada tarjeta apunta a una variante de un producto existente (un diseño sublimado o un color),
  * sin duplicar fichas ni inventario.
  */
-
-export type CollectionTheme = "navidad" | "amor" | "marca" | "oscuro"
 
 /** Estilo del banner generado (Muestrario, Guirnalda y Regalo son los de Navidad). */
 export type BannerStyle = "muestrario" | "guirnalda" | "regalo" | "imagen" | "clasico"
@@ -76,16 +77,78 @@ const PROJECTION = `{
   "bannerDesigns": bannerDesigns[]->{ _id, name, isActive, image, "dims": image.asset->metadata.dimensions },
   bgColor, bgColor2, titleColor, accentColor, textColor, buttonBg, buttonTextColor, buttonLink,
   "homeCards": homeCards[defined(image.asset)]{ _key, title, subtitle, link, image },
+  designTags,
   "items": items[]{
     _key, kind, title, subtitle, image,
     "product": product->{
       _id, title, "slug": slug.current, stockStatus, stock_status, "image": images[0]
     },
-    "design": design->{ _id, name, isActive, image, "dims": image.asset->metadata.dimensions }
+    "design": design->{ _id, name, isActive, image, category, "dims": image.asset->metadata.dimensions }
   }
 }`
 
-const THEMES: CollectionTheme[] = ["navidad", "amor", "marca", "oscuro"]
+const THEMES: CollectionTheme[] = COLLECTION_THEMES
+
+// ---------------------------------------------------------------------------------------------
+// Diseños sin importar la tela: tarjetas de diseño sin tela elegida y diseños por etiqueta
+// (fecha comercial). Cada diseño lleva a la tela sublimada de su categoría.
+// ---------------------------------------------------------------------------------------------
+const MAX_AUTO_DESIGNS = 48
+
+/** Telas sublimadas y diseños candidatos de las etiquetas (la subcategoría se confirma después con designHasTag) */
+const fabricsAndTaggedQuery = (patternCount: number) => groq`{
+  "fabrics": *[_type == "product" && !(_id in path("drafts.**")) && defined(coalesce(customDesignCategory, designCategory))]
+    | order(_createdAt asc){
+      _id, title, "slug": slug.current, stockStatus, stock_status, "image": images[0], "cat": coalesce(customDesignCategory, designCategory)
+    },
+  "designs": ${
+    patternCount === 0
+      ? "[]"
+      : `*[_type == "imagenSublimada" && isActive != false && defined(image.asset) && !(_id in path("drafts.**"))
+      && (count(tags[@ in $tags]) > 0 || ${Array.from({ length: patternCount }, (_, i) => `subcategory match $p${i}`).join(" || ")})]
+      | order(_createdAt desc)[0...400]{ _id, name, isActive, image, category, subcategory, tags, "dims": image.asset->metadata.dimensions }`
+  }
+}`
+
+/** Completa la tela de las tarjetas de diseño que no la tienen y suma los diseños de las etiquetas elegidas. */
+async function resolveDesignFabrics(docs: any[]): Promise<any[]> {
+  const list = (docs || []).filter(Boolean)
+  const tags = Array.from(new Set(list.flatMap((d) => (d.designTags || []).map(normalizeTag)).filter(Boolean))) as string[]
+  const missingFabric = list.some((d) => (d.items || []).some((i: any) => i?.kind !== "color" && !i?.product && i?.design))
+  if (!tags.length && !missingFabric) return list
+
+  // Subcategorías que contienen la fecha ("NAVIDAD TENDENCIA", "EQUIPOS DE FUTBOL"…), con y sin tildes
+  const patterns = tags.length ? Array.from(new Set(tags.flatMap((t) => tagAliases(t)))).slice(0, 40) : []
+  const params: Record<string, unknown> = { tags }
+  patterns.forEach((p, i) => (params[`p${i}`] = p))
+  const data = await cachedClient.fetch<any>(fabricsAndTaggedQuery(patterns.length), params)
+  const fabrics: any[] = (data?.fabrics || []).filter((p: any) => p?.slug && !isSoldOut(p))
+  const byCat = new Map<string, any>()
+  for (const f of fabrics) {
+    const k = normalizeTag(f.cat)
+    if (k && !byCat.has(k)) byCat.set(k, f)
+  }
+  // Tela que acepta todos los diseños ("TODOS"), como respaldo
+  const anyFabric = byCat.get("todos")
+  const fabricFor = (category?: string) => byCat.get(normalizeTag(category)) || anyFabric || null
+
+  return list.map((doc) => {
+    const items = (doc.items || []).map((it: any) =>
+      it?.kind !== "color" && !it?.product && it?.design ? { ...it, product: fabricFor(it.design.category) } : it
+    )
+    const docTags: string[] = (doc.designTags || []).map(normalizeTag).filter(Boolean)
+    if (docTags.length) {
+      const taken = new Set(items.map((i: any) => i?.design?._id).filter(Boolean))
+      const auto = (data?.designs || [])
+        .filter((d: any) => !taken.has(d._id) && designHasTag(d, docTags))
+        .map((d: any) => ({ _key: `auto-${d._id}`, kind: "design", product: fabricFor(d.category), design: d }))
+        .filter((i: any) => i.product)
+        .slice(0, MAX_AUTO_DESIGNS)
+      items.push(...auto)
+    }
+    return { ...doc, items }
+  })
+}
 const BANNER_STYLES: BannerStyle[] = ["muestrario", "guirnalda", "regalo", "imagen", "clasico"]
 const MAX_BANNER_FABRICS = 13
 
@@ -199,7 +262,12 @@ export function mapCollection(doc: any): CommercialCollection | null {
     ? "imagen"
     : BANNER_STYLES.includes(styleRaw)
     ? styleRaw
-    : bannerBackgroundUrl ? "imagen" : themeRaw === "navidad" || !THEMES.includes(themeRaw) ? "muestrario" : "clasico"
+    : bannerBackgroundUrl
+    ? "imagen"
+    : // Sin estilo elegido: el abanico de retazos (toma los colores del tema) si hay diseños para armarlo
+      themeRaw === "navidad" || !THEMES.includes(themeRaw) || chosenFabrics.length + itemFabrics.length >= 3
+    ? "muestrario"
+    : "clasico"
   const eyebrowRaw = typeof doc.bannerEyebrow === "string" ? doc.bannerEyebrow.trim() : ""
 
   return {
@@ -426,13 +494,13 @@ export async function getHomeCollections(): Promise<CommercialCollection[]> {
         const fresh = await client
           .withConfig({ useCdn: false })
           .fetch<any[]>(groq`*[${VISIBLE_FILTER} && showOnHome != false] | order(coalesce(homeOrder, 99) asc, _createdAt desc)[0...4]${PROJECTION}`)
-        return (fresh || []).map(mapCollection).filter((c): c is CommercialCollection => !!c && c.items.length > 0)
+        return (await resolveDesignFabrics(fresh || [])).map(mapCollection).filter((c): c is CommercialCollection => !!c && c.items.length > 0)
       }
     }
     const docs = await cachedClient.fetch<any[]>(
       groq`*[${VISIBLE_FILTER} && showOnHome != false] | order(coalesce(homeOrder, 99) asc, _createdAt desc)[0...4]${PROJECTION}`
     )
-    return (docs || []).map(mapCollection).filter((c): c is CommercialCollection => !!c && c.items.length > 0)
+    return (await resolveDesignFabrics(docs || [])).map(mapCollection).filter((c): c is CommercialCollection => !!c && c.items.length > 0)
   } catch (error) {
     console.error("Error fetching commercial collections:", error)
     return []
@@ -443,7 +511,9 @@ export async function getHomeCollections(): Promise<CommercialCollection[]> {
 export async function getCollection(slug: string): Promise<CommercialCollection | null> {
   try {
     const doc = await cachedClient.fetch<any>(groq`*[${VISIBLE_FILTER} && slug.current == $slug][0]${PROJECTION}`, { slug })
-    return mapCollection(doc)
+    if (!doc) return null
+    const [resolved] = await resolveDesignFabrics([doc])
+    return mapCollection(resolved)
   } catch (error) {
     console.error("Error fetching commercial collection:", error)
     return null

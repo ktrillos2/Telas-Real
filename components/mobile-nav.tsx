@@ -11,6 +11,7 @@ import { CartSidebar } from "@/components/cart-sidebar"
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet"
 import { type HeaderConfig } from "@/components/header"
 import { MobileMenuItem } from "@/components/mobile-menu-item"
+import { buildSiteMenu } from "@/lib/site-menu"
 import { useSession } from "next-auth/react"
 import { AuthDrawer } from "@/components/auth-drawer"
 import { useCart } from "@/lib/contexts/CartContext"
@@ -40,94 +41,11 @@ export function MobileNav({ config, usages, tones, offers, sublimatedProducts }:
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
-  // Force the menu structure according to requirements (same as PC)
-  const safeLabel = (m: any) => (m?.label || '').toLowerCase().trim();
-
-  let telasItem = config?.menu?.find((m: any) => safeLabel(m).includes('tela') || safeLabel(m).includes('tienda'));
-  let personalizadoItem = config?.menu?.find((m: any) => safeLabel(m).includes('personaliz'));
+  // Menú principal (el mismo de escritorio, lib/site-menu.ts): opciones fijas + las nuevas del admin
   const storeSettings = useStoreSettings()
-  let sobreNosotrosItem = config?.menu?.find((m: any) => safeLabel(m).includes('nosotros') || safeLabel(m).includes('conocenos') || safeLabel(m).includes('conócenos'));
-
-  // Fallbacks just in case the Sanity structure is entirely different
-  if (!telasItem && (config?.menu?.length ?? 0) > 0) telasItem = config?.menu?.[0];
-  if (!personalizadoItem && (config?.menu?.length ?? 0) > 1) personalizadoItem = config?.menu?.[1];
-  
-  // "Sobre Nosotros" con desplegable: Conócenos, Establecimientos, empleo y ventas corporativas
-  sobreNosotrosItem = {
-    ...(sobreNosotrosItem || {}),
-    _key: sobreNosotrosItem?._key || "sobre-nosotros",
-    label: sobreNosotrosItem?.label || "Sobre Nosotros",
-    link: sobreNosotrosItem?.link || "/conocenos",
-    hasMegaMenu: true,
-    megaMenuColumns: [
-      {
-        title: "",
-        contentType: "links",
-        links: storeSettings.aboutLinks
-      }
-    ]
-  } as any;
-
-  // Find or create Insumos item (with dropdown Tijeras and Hilos)
-  const defaultInsumosLinks = [
-    { label: "Todos los insumos", url: "/tienda?categoria=insumos" },
-    { label: "Hilos", url: "/tienda?categoria=hilos" },
-    { label: "Tijeras", url: "/tienda?categoria=tijeras" },
-  ];
-
-  let insumosItem = config?.menu?.find(m => safeLabel(m).includes('insumo'));
-  if (!insumosItem) {
-    insumosItem = {
-      _key: "insumos",
-      label: "Insumos",
-      link: "/tienda?categoria=insumos",
-      hasMegaMenu: true,
-      megaMenuColumns: [
-        {
-          title: "",
-          contentType: "manual",
-          links: defaultInsumosLinks
-        }
-      ]
-    };
-  } else {
-    insumosItem = {
-      ...insumosItem,
-      link: "/tienda?categoria=insumos",
-      hasMegaMenu: true,
-      megaMenuColumns: [
-        {
-          title: "",
-          contentType: "manual",
-          links: defaultInsumosLinks
-        }
-      ]
-    };
-  }
-
-  const deTuInteresItem = {
-    _key: "de-tu-interes",
-    label: "De tu Interés",
-    hasMegaMenu: true,
-    megaMenuColumns: [
-      {
-        title: "",
-        contentType: "links",
-        links: storeSettings.interestLinks
-      }
-    ]
-  };
-
-  const customMenu = [];
-  if (personalizadoItem) customMenu.push(personalizadoItem);
-  if (insumosItem) customMenu.push(insumosItem as any);
-  if (telasItem && (!personalizadoItem || telasItem._key !== personalizadoItem._key)) customMenu.push(telasItem);
-  customMenu.push(deTuInteresItem as any);
-  if (sobreNosotrosItem && (!telasItem || sobreNosotrosItem._key !== telasItem._key) && (!personalizadoItem || sobreNosotrosItem._key !== personalizadoItem._key)) customMenu.push(sobreNosotrosItem);
-
   const modifiedConfig = {
     ...config,
-    menu: customMenu
+    menu: buildSiteMenu(config, storeSettings),
   };
 
   const navItems = [

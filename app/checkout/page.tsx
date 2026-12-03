@@ -263,7 +263,7 @@ export default function CheckoutPage() {
     // Precio por volumen (kilos = metros ÷ rendimiento): mismo cálculo que el carrito y createOrder
     const volumePricing = useVolumePricing()
     const volume = calculateVolumeDiscount(
-        items.map((i) => ({ id: i.id, name: i.name, slug: i.slug, price: i.price, quantity: i.quantity, isUnit: isUnitProduct(i) })),
+        items.map((i) => ({ id: i.id, name: i.name, slug: i.slug, price: i.price, quantity: i.quantity, isUnit: isUnitProduct(i), isRoll: (i as any).isRoll })),
         volumePricing.rows,
         volumePricing.settings
     )

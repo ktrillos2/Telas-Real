@@ -107,6 +107,8 @@ export const header = defineType({
             name: 'menu',
             title: 'Menú Principal',
             type: 'array',
+            description:
+                'Telas, Personalizado, Insumos y Sobre Nosotros tienen su lugar fijo. Para agregar una opción NUEVA al menú, agrega un elemento con su enlace (y si quieres, su Mega Menú). Cada enlace del Mega Menú puede tener sub-opciones. Los enlaces de "De tu interés" y "Sobre Nosotros" se editan en Ajustes de la tienda (aquí puedes sumar más).',
             of: [
                 {
                     type: 'object',
@@ -115,6 +117,13 @@ export const header = defineType({
                     fields: [
                         defineField({ name: 'label', type: 'string', title: 'Etiqueta' }),
                         defineField({ name: 'link', type: 'string', title: 'Enlace (URL)' }),
+                        defineField({
+                            name: 'hideFromMenu',
+                            type: 'boolean',
+                            title: 'Ocultar del menú',
+                            description: 'Apágala sin borrarla. (Telas, Personalizado, Insumos y Sobre Nosotros siempre se muestran.)',
+                            initialValue: false,
+                        }),
                         defineField({
                             name: 'hasMegaMenu',
                             type: 'boolean',
@@ -158,7 +167,32 @@ export const header = defineType({
                                                     fields: [
                                                         defineField({ name: 'label', type: 'string', title: 'Etiqueta' }),
                                                         defineField({ name: 'url', type: 'string', title: 'URL' }),
+                                                        defineField({ name: 'highlight', type: 'boolean', title: 'Destacado', initialValue: false }),
+                                                        defineField({
+                                                            name: 'children',
+                                                            title: 'Sub-opciones (opcional)',
+                                                            type: 'array',
+                                                            description: 'Opciones de esta opción: se muestran debajo, con sangría.',
+                                                            of: [
+                                                                {
+                                                                    type: 'object',
+                                                                    name: 'megaMenuSubLink',
+                                                                    fields: [
+                                                                        defineField({ name: 'label', type: 'string', title: 'Etiqueta' }),
+                                                                        defineField({ name: 'url', type: 'string', title: 'URL' }),
+                                                                    ],
+                                                                    preview: { select: { title: 'label', subtitle: 'url' } },
+                                                                },
+                                                            ],
+                                                        }),
                                                     ],
+                                                    preview: {
+                                                        select: { title: 'label', subtitle: 'url', children: 'children' },
+                                                        prepare: ({ title, subtitle, children }: any) => ({
+                                                            title,
+                                                            subtitle: `${subtitle || ''}${children?.length ? ` · ${children.length} sub-opciones` : ''}`,
+                                                        }),
+                                                    },
                                                 },
                                             ],
                                         }),

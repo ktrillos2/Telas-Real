@@ -21,6 +21,9 @@ interface CartItem {
   hasPromo?: boolean
   regularPrice?: number
   categorySlugs?: string[]
+  /** Venta por rollo cerrado: la cantidad va en rollos completos de rollMeters metros */
+  isRoll?: boolean
+  rollMeters?: number
 }
 
 export interface AppliedCoupon {
@@ -208,7 +211,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const existingItem = prevItems.find((i) =>
         i.id === item.id &&
         i.designUrl === item.designUrl &&
-        i.isCustom === item.isCustom
+        i.isCustom === item.isCustom &&
+        !!i.isRoll === !!(item as any).isRoll
       )
 
       if (existingItem) {
@@ -241,9 +245,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
 
     setItems((prevItems) =>
-      prevItems.map((item) =>
-        item.uniqueId === uniqueId ? { ...item, quantity } : item
-      )
+      prevItems.flatMap((item) => {
+        if (item.uniqueId !== uniqueId) return [item]
+        // Rollo cerrado: la cantidad se mueve de a rollos completos
+        const step = item.isRoll ? Number(item.rollMeters) || 0 : 0
+        if (step > 0) {
+          const rolls = quantity > item.quantity ? Math.ceil(quantity / step - 1e-9) : Math.floor(quantity / step + 1e-9)
+          return rolls < 1 ? [] : [{ ...item, quantity: rolls * step }]
+        }
+        return [{ ...item, quantity }]
+      })
     )
   }, [removeItem])
 

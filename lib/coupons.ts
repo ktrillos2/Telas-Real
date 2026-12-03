@@ -44,7 +44,18 @@ export type CouponResult =
       ok: false
       code: string
       error: string
-      reason: "NOT_FOUND" | "INACTIVE" | "NOT_STARTED" | "EXPIRED" | "NO_ELIGIBLE_ITEMS" | "EMPTY" | "MIN_METERS" | "PAYMENT_METHOD"
+      reason:
+        | "NOT_FOUND"
+        | "INACTIVE"
+        | "NOT_STARTED"
+        | "EXPIRED"
+        | "NO_ELIGIBLE_ITEMS"
+        | "EMPTY"
+        | "MIN_METERS"
+        | "PAYMENT_METHOD"
+        | "FIRST_PURCHASE"
+        | "ALREADY_USED"
+        | "MAX_USES"
     }
 
 // Sin CDN: activar/desactivar un cupón en Sanity debe reflejarse de inmediato
@@ -71,12 +82,60 @@ function familyKey(slug?: string, colorGroup?: string): string | null {
 const itemKey = (item: CouponCartItem) => String(item.uniqueId ?? item.id ?? item.slug ?? "")
 const cleanId = (id: unknown) => String(id ?? "").replace(/^drafts\./, "")
 
+const CONFIRMED_ORDER = `_type == "order" && status in ["paid", "processing", "shipped", "delivered"] && !(_id in path("drafts.**"))`
+
+/**
+ * "Solo primera compra", "Una vez por cliente" y "Usos máximos". El cliente se reconoce por correo,
+ * celular o documento; sin cliente (validación en el carrito) solo se revisan los usos máximos.
+ */
+async function couponUsage(
+  code: string,
+  coupon: any,
+  customer?: { email?: string; phone?: string; documentId?: string; excludeOrderNumber?: string | number }
+): Promise<{ reason: "FIRST_PURCHASE" | "ALREADY_USED" | "MAX_USES"; error: string } | null> {
+  const maxUses = Math.max(0, Math.floor(Number(coupon.maxUses) || 0))
+  const checkCustomer = Boolean(customer && (coupon.firstPurchaseOnly === true || coupon.onePerCustomer === true))
+  if (!maxUses && !checkCustomer) return null
+
+  const email = String(customer?.email || "").trim().toLowerCase()
+  const phone = String(customer?.phone || "").replace(/\D/g, "").slice(-10)
+  const documentId = String(customer?.documentId || "").replace(/[^0-9a-zA-Z]/g, "")
+  const exclude = customer?.excludeOrderNumber != null ? String(customer.excludeOrderNumber) : ""
+  const sameCustomer = `(
+    ($email != "" && (lower(email) == $email || lower(shippingAddress.email) == $email)) ||
+    ($phone != "" && shippingAddress.phone match $phone) ||
+    ($documentId != "" && shippingAddress.documentId == $documentId)
+  )`
+  const data = await freshClient.fetch<{ total: number; byCustomer: number; withCode: number }>(
+    groq`{
+      "total": select($maxUses > 0 => count(*[${CONFIRMED_ORDER} && upper(couponCode) == $code && string(orderNumber) != $exclude]), 0),
+      "byCustomer": select($checkCustomer => count(*[${CONFIRMED_ORDER} && string(orderNumber) != $exclude && ${sameCustomer}]), 0),
+      "withCode": select($checkCustomer => count(*[${CONFIRMED_ORDER} && string(orderNumber) != $exclude && upper(couponCode) == $code && ${sameCustomer}]), 0)
+    }`,
+    { code, maxUses, checkCustomer, email, phone, documentId, exclude }
+  )
+  if (maxUses > 0 && (data?.total || 0) >= maxUses) {
+    return { reason: "MAX_USES", error: "Este cupón ya alcanzó el máximo de usos." }
+  }
+  if (checkCustomer && coupon.firstPurchaseOnly === true && (data?.byCustomer || 0) > 0) {
+    return { reason: "FIRST_PURCHASE", error: "Este cupón es solo para tu primera compra en Telas Real." }
+  }
+  if (checkCustomer && coupon.onePerCustomer === true && (data?.withCode || 0) > 0) {
+    return { reason: "ALREADY_USED", error: "Ya usaste este cupón en una compra anterior." }
+  }
+  return null
+}
+
 export async function evaluateCoupon(
   rawCode: unknown,
   items: CouponCartItem[],
   now: Date = new Date(),
   /** Forma de pago elegida en el checkout ("wompi" o "cod"); sin ella no se valida la forma de pago */
-  options: { paymentMethod?: string } = {}
+  options: {
+    paymentMethod?: string
+    /** Cliente del pedido (al crearlo): para "Solo primera compra" y "Una vez por cliente" */
+    customer?: { email?: string; phone?: string; documentId?: string; excludeOrderNumber?: string | number }
+  } = {}
 ): Promise<CouponResult> {
   const code = normalizeCouponCode(rawCode)
   if (!code) return { ok: false, code, reason: "EMPTY", error: "Escribe un código de cupón." }
@@ -97,7 +156,10 @@ export async function evaluateCoupon(
       fabrics,
       colorGroups,
       paymentMethods,
-      minMeters
+      minMeters,
+      firstPurchaseOnly,
+      onePerCustomer,
+      maxUses
     }`,
     { code }
   )
@@ -110,6 +172,10 @@ export async function evaluateCoupon(
   if (coupon.endDate && now > new Date(coupon.endDate)) {
     return { ok: false, code, reason: "EXPIRED", error: `Este cupón venció el ${formatDate(coupon.endDate)}.` }
   }
+
+  // Límites de uso: se cuentan los pedidos confirmados (pagados o contraentrega), no los pendientes de pago
+  const usage = await couponUsage(code, coupon, options.customer)
+  if (usage) return { ok: false, code, ...usage }
 
   const percent = Math.min(100, Math.max(0, Number(coupon.discountPercent) || 0))
   const validItems = (items || []).filter((i) => Number(i.price) > 0 && Number(i.quantity) > 0)

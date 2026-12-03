@@ -358,7 +358,7 @@ export async function createOrder(
         try {
             const { rows: priceRows, settings: volumeSettings } = await getVolumePricing({ fresh: true });
             const volume = calculateVolumeDiscount(
-                items.map((i: any) => ({ id: i.id, name: i.name, slug: i.slug, price: Number(i.price) || 0, quantity: Number(i.quantity) || 0, isUnit: isUnitProduct(i) })),
+                items.map((i: any) => ({ id: i.id, name: i.name, slug: i.slug, price: Number(i.price) || 0, quantity: Number(i.quantity) || 0, isUnit: isUnitProduct(i), isRoll: i.isRoll === true })),
                 priceRows,
                 volumeSettings
             );
@@ -374,7 +374,11 @@ export async function createOrder(
         let couponDiscount = 0;
         if (formData.couponCode) {
             const { evaluateCoupon } = await import("@/lib/coupons");
-            const couponResult = await evaluateCoupon(formData.couponCode, items, new Date(), { paymentMethod });
+            const couponResult = await evaluateCoupon(formData.couponCode, items, new Date(), {
+                paymentMethod,
+                // "Solo primera compra" / "Una vez por cliente": se reconoce al cliente por correo, celular o documento
+                customer: { email: formData.email, phone: formData.phone, documentId: formData.documentId, excludeOrderNumber: orderNumber },
+            });
             if (!couponResult.ok) {
                 return {
                     success: false,

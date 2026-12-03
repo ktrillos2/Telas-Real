@@ -2,6 +2,7 @@
 import { defineField, defineType } from 'sanity'
 import { Image } from 'lucide-react'
 import { CategorySublimadaInput } from '../components/CategorySublimadaInput'
+import { DESIGN_TAG_OPTIONS } from '../../lib/commercial-dates'
 
 export const imagenSublimada = defineType({
     name: 'imagenSublimada',
@@ -38,6 +39,15 @@ export const imagenSublimada = defineType({
             name: 'subcategory',
             title: 'Subcategoría',
             type: 'string',
+        }),
+        defineField({
+            name: 'tags',
+            title: 'Fechas / etiquetas',
+            type: 'array',
+            of: [{ type: 'string' }],
+            options: { list: DESIGN_TAG_OPTIONS, layout: 'grid' },
+            description:
+                'Para armar colecciones por fecha comercial sin importar la tela (Colecciones Comerciales → "Agregar solos los diseños de estas fechas"). También sirve una subcategoría con el mismo nombre.',
         }),
         defineField({
             name: 'isActive',

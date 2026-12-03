@@ -6,6 +6,8 @@ import { groq } from "next-sanity"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
 import { groupCatalogProducts } from "@/lib/unified-fabrics"
+import { ACTIVE_PROMOTION_QUERY, type PromotionSettings } from "@/lib/promotions"
+import { HOME_PICKS_QUERY, HOME_PRODUCT_PROJECTION, OFFER_CANDIDATE_FILTER, isOfferProduct, isOutOfStock, mergePicked, offerCandidateParams, type HomePicks } from "@/lib/home-picks"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Carousel,
@@ -21,6 +23,11 @@ export async function ProductTabs() {
   let fetchedSublimados: any[] = []
 
   try {
+    // Promoción activa y telas elegidas para Ofertas (Sanity → Configuración Tienda Inicio)
+    const [promo, picks] = await Promise.all([
+      client.fetch<PromotionSettings | null>(ACTIVE_PROMOTION_QUERY, {}, { next: { revalidate: 600 } }).catch(() => null),
+      client.fetch<HomePicks | null>(HOME_PICKS_QUERY, {}, { next: { revalidate: 600 } }).catch(() => null),
+    ])
     const [productsData, configData, ofertasData, sublimadosData] = await Promise.all([
       // 1. General products (unicolor and others)
       client.fetch(groq`
@@ -87,37 +94,13 @@ export async function ProductTabs() {
           }
         }
       `, {}, { next: { revalidate: 3600 } }),
-      // 3. Ofertas
+      // 3. Ofertas: precio de oferta, etiqueta/categoría "oferta" o % de la promoción activa
       client.fetch(groq`
         *[_type == "product" && stockStatus != "outOfStock" && stock_status != "outofstock" && !(
           references(*[_type == "category" && (slug.current in ["tijeras", "hilos", "insumos"])]._id) ||
           title match "*tijera*" || title match "*hilo*" || slug.current match "*tijera*" || slug.current match "*hilo*"
-        ) && (
-          (defined(salePrice) && salePrice > 0) ||
-          (defined(sale_price) && sale_price > 0) ||
-          badge match "*oferta*" ||
-          badge match "*OFERTA*" ||
-          badge match "*Oferta*" ||
-          count((categories[]->slug.current)[@ match "*oferta*"]) > 0
-        )] | order(_createdAt desc) [0...50] {
-          _id,
-          "name": title,
-          "slug": slug.current,
-          price,
-          pricePerKilo,
-          "salePrice": coalesce(salePrice, sale_price),
-          "image": images[0].asset->url + "?auto=format&w=600&h=600&fit=crop&q=80",
-          "imageAlt": images[0].alt,
-          "images": images[0..5]{ "src": asset->url + "?auto=format&w=600&h=600&fit=crop&q=80", "id": _key },
-          "categories": categories[]->{ "slug": slug.current },
-          stockStatus,
-          stock_status,
-          ${ACTIVE_BADGE_PROJECTION},
-          "categorySlugs": categories[]->slug.current,
-          colorGroup,
-          "colorGroupCount": count(*[_type == "product" && defined(^.colorGroup) && lower(colorGroup) == lower(^.colorGroup) && stockStatus != "outOfStock" && stock_status != "outofstock"])
-        }
-      `, {}, { next: { revalidate: 3600 } }),
+        ) && ${OFFER_CANDIDATE_FILTER}] | order(_createdAt desc) [0...80] ${HOME_PRODUCT_PROJECTION}
+      `, offerCandidateParams(promo), { next: { revalidate: 3600 } }),
       // 4. Sublimados catalog
       client.fetch(groq`
         *[_type == "product" && count(images) > 0 && !(
@@ -176,13 +159,17 @@ export async function ProductTabs() {
     }
 
     products = (productsData || []).map(mapProduct)
-    const fetchedOfertas = (ofertasData || []).map(mapProduct)
+    // Elegidas en el admin primero; luego las rebajadas (o solo las elegidas)
+    const pickedOfertas = (picks?.ofertas || []).filter((p: any) => p?._id && !isOutOfStock(p)).map(mapProduct)
+    const autoOfertas = (ofertasData || []).filter((p: any) => isOfferProduct(p, promo)).map(mapProduct)
+    const fetchedOfertas = mergePicked(pickedOfertas, autoOfertas, !!picks?.ofertasOnlySelected)
     fetchedSublimados = (sublimadosData || []).map(mapProduct)
 
     selectedProducts = {
       selectedSublimados: (configData?.sublimados || []).filter(Boolean).map(mapProduct),
       selectedUnicolor: (configData?.unicolor || []).filter(Boolean).map(mapProduct),
-      selectedOfertas: fetchedOfertas
+      selectedOfertas: fetchedOfertas,
+      ofertasOnlySelected: !!picks?.ofertasOnlySelected && pickedOfertas.length > 0
     } as any
   } catch (error) {
     console.error("Failed to fetch products for tabs", error)
@@ -199,17 +186,17 @@ export async function ProductTabs() {
   ]
 
   return (
-    <section className="py-16 pb-0! bg-background">
+    <section className="pt-8 md:pt-10 pb-0 bg-background">
       <div className="container mx-auto px-4">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl md:text-4xl font-light mb-4 text-primary">Nuestra Tienda</h2>
+        <div className="text-center mb-6 md:mb-8">
+          <h2 className="text-3xl md:text-4xl font-light mb-2 text-primary">Nuestra Tienda</h2>
           <p className="text-lg font-light text-muted-foreground">
             Explora nuestro catálogo completo de telas de alta calidad
           </p>
         </div>
 
         <Tabs defaultValue={customTabs[0].slug} className="w-full">
-          <TabsList className="w-full flex flex-wrap justify-center gap-2 h-auto bg-transparent p-0 mb-8">
+          <TabsList className="w-full flex flex-wrap justify-center gap-2 h-auto bg-transparent p-0 mb-4">
             {customTabs.map((tab) => {
               if (tab.slug === "personaliza-tu-diseno") {
                 return (
@@ -286,7 +273,7 @@ export async function ProductTabs() {
                 return hasSalePrice || isBadgeOffer || isCategoryOffer;
               }
               const fetchedOffers = (selectedProducts as any).selectedOfertas || [];
-              const filterOffers = products.filter(isOffer);
+              const filterOffers = (selectedProducts as any).ofertasOnlySelected ? [] : products.filter(isOffer);
               
               const mergedMap = new Map();
               [...fetchedOffers, ...filterOffers].forEach(p => {
@@ -353,7 +340,7 @@ export async function ProductTabs() {
                               )
                             })}
                           </CarouselContent>
-                          <div className="flex justify-center gap-6 mt-10 pb-0">
+                          <div className="flex justify-center gap-6 mt-6 pb-0">
                             <CarouselPrevious className="static transform-none h-10 w-10 border-primary bg-background hover:bg-muted shadow-sm flex items-center justify-center" />
                             <CarouselNext className="static transform-none h-10 w-10 border-primary bg-background hover:bg-muted shadow-sm flex items-center justify-center" />
                           </div>

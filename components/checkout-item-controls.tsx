@@ -10,11 +10,18 @@ import { isUnitProduct } from "@/lib/utils"
  */
 export function CheckoutItemControls({ item }: { item: any }) {
   const { updateQuantity, removeItem } = useCart()
-  const unit = isUnitProduct(item) ? "und" : "m"
+  // Rollo cerrado: aquí se cuentan rollos (cada uno de rollMeters metros)
+  const rollMeters = item.isRoll ? Number(item.rollMeters) || 0 : 0
+  const unit = rollMeters > 0 ? "rollo" : isUnitProduct(item) ? "und" : "m"
+  const shown = rollMeters > 0 ? Math.round(item.quantity / rollMeters) : item.quantity
   const set = (q: number) => {
     if (!Number.isFinite(q)) return
     if (q < 1) {
       if (window.confirm(`¿Quitar "${item.name}" del pedido?`)) removeItem(item.uniqueId)
+      return
+    }
+    if (rollMeters > 0) {
+      updateQuantity(item.uniqueId, Math.min(999, Math.round(q)) * rollMeters)
       return
     }
     updateQuantity(item.uniqueId, Math.min(9999, Math.round(q)))
@@ -24,7 +31,7 @@ export function CheckoutItemControls({ item }: { item: any }) {
       <div className="inline-flex h-7 items-center overflow-hidden rounded-lg border border-border bg-background">
         <button
           type="button"
-          onClick={() => set(item.quantity - 1)}
+          onClick={() => set(shown - 1)}
           className="flex h-full w-7 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           aria-label={`Quitar 1 ${unit} de ${item.name}`}
         >
@@ -34,7 +41,7 @@ export function CheckoutItemControls({ item }: { item: any }) {
           type="number"
           inputMode="numeric"
           min={1}
-          value={item.quantity}
+          value={shown}
           onChange={(e) => {
             const q = parseInt(e.target.value, 10)
             if (q >= 1) set(q)
@@ -44,14 +51,14 @@ export function CheckoutItemControls({ item }: { item: any }) {
         />
         <button
           type="button"
-          onClick={() => set(item.quantity + 1)}
+          onClick={() => set(shown + 1)}
           className="flex h-full w-7 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           aria-label={`Agregar 1 ${unit} de ${item.name}`}
         >
           <Plus className="h-3 w-3" />
         </button>
       </div>
-      <span className="text-[11px] text-muted-foreground">{unit}</span>
+      <span className="text-[11px] text-muted-foreground">{rollMeters > 0 ? `rollos · ${item.quantity} m` : unit}</span>
       <button
         type="button"
         onClick={() => set(0)}

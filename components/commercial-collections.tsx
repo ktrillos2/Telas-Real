@@ -37,6 +37,51 @@ export const THEME_STYLES: Record<
     ring: "ring-primary",
     pattern: "rgba(255,255,255,0.12)",
   },
+  halloween: {
+    bg: "linear-gradient(115deg, #1a0b3d 0%, #3b0764 55%, #c2410c 135%)",
+    title: "text-white",
+    accent: "text-[#fdba74]",
+    text: "text-white/85",
+    button: "bg-[#f97316] hover:bg-[#ea580c] text-[#1a0b3d]",
+    ring: "ring-[#f97316]",
+    pattern: "rgba(253,186,116,0.14)",
+  },
+  madres: {
+    bg: "linear-gradient(115deg, #4a1747 0%, #9d2a7e 60%, #f0a6ca 140%)",
+    title: "text-white",
+    accent: "text-[#fde2ef]",
+    text: "text-white/85",
+    button: "bg-white hover:bg-pink-50 text-[#7e2a6e]",
+    ring: "ring-[#c0418a]",
+    pattern: "rgba(255,255,255,0.12)",
+  },
+  padres: {
+    bg: "linear-gradient(115deg, #0f1c2e 0%, #26405f 60%, #8a6d4a 140%)",
+    title: "text-white",
+    accent: "text-[#e7c9a0]",
+    text: "text-white/85",
+    button: "bg-[#e7c9a0] hover:bg-[#dcb987] text-[#0f1c2e]",
+    ring: "ring-[#26405f]",
+    pattern: "rgba(231,201,160,0.14)",
+  },
+  escolar: {
+    bg: "linear-gradient(115deg, #172554 0%, #1d4ed8 60%, #38bdf8 140%)",
+    title: "text-white",
+    accent: "text-[#fde047]",
+    text: "text-white/85",
+    button: "bg-[#facc15] hover:bg-[#eab308] text-[#172554]",
+    ring: "ring-[#1d4ed8]",
+    pattern: "rgba(253,224,71,0.14)",
+  },
+  mundial: {
+    bg: "linear-gradient(115deg, #052e16 0%, #15803d 60%, #fcd116 150%)",
+    title: "text-white",
+    accent: "text-[#fde047]",
+    text: "text-white/85",
+    button: "bg-[#fcd116] hover:bg-[#eab308] text-[#052e16]",
+    ring: "ring-[#15803d]",
+    pattern: "rgba(255,255,255,0.12)",
+  },
   oscuro: {
     bg: "linear-gradient(115deg, #0a0a0a 0%, #1f1f1f 60%, #3f3f46 140%)",
     title: "text-white",
@@ -199,7 +244,7 @@ export function CollectionShowcase({ collection, maxItems = 12 }: { collection: 
   return (
     <div>
       <CollectionBanner collection={collection} headingLevel="h2" />
-      <Carousel opts={{ align: "start", loop: false, dragFree: true }} className={`${collection.showBanner ? "mt-6" : ""} w-full`} aria-label={collection.title}>
+      <Carousel opts={{ align: "start", loop: false, dragFree: true }} className={`${collection.showBanner ? "mt-4" : ""} w-full`} aria-label={collection.title}>
         <CarouselContent className="-ml-4">
           {cards.map((card) => (
             <CarouselItem key={card.key} className="basis-[44%] pl-4 sm:basis-[31%] md:basis-1/4 lg:basis-1/6">
@@ -231,11 +276,14 @@ export async function CommercialCollections() {
   if (collections.length === 0) return null
 
   return (
-    <section className="bg-background pt-10 pb-4 md:pt-14" aria-label="Colecciones de temporada">
-      <div className="container mx-auto space-y-12 px-4">
+    <section className="bg-background pt-6 md:pt-8" aria-label="Colecciones de temporada">
+      {/* Mismo ancho que los carruseles de productos (container + px-4 md:px-12) */}
+      <div className="container mx-auto px-4">
+        <div className="space-y-8 px-4 md:px-12">
         {collections.map((collection) => (
           <CollectionShowcase key={collection.id} collection={collection} />
         ))}
+        </div>
       </div>
     </section>
   )

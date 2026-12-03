@@ -39,9 +39,9 @@ export default async function Home() {
                 </Suspense>
                 <BestSellers />
                 <OffersCarousel />
-                <Testimonials />
-                {/* Servicios al final, en una franja compacta */}
+                {/* Servicios en una franja compacta, encima de "Qué dicen nuestros clientes" */}
                 <SpecialServices />
+                <Testimonials />
             </main>
         </div>
     )

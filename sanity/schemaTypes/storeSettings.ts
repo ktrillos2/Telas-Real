@@ -8,6 +8,23 @@ const menuLink = defineArrayMember({
     defineField({ name: 'label', title: 'Texto', type: 'string', validation: (R) => R.required() }),
     defineField({ name: 'url', title: 'Enlace', type: 'string', description: 'Ruta de la web (ej. /preguntas-frecuentes) o enlace completo.', validation: (R) => R.required() }),
     defineField({ name: 'highlight', title: 'Destacado', type: 'boolean', initialValue: false }),
+    defineField({
+      name: 'children',
+      title: 'Sub-opciones (opcional)',
+      type: 'array',
+      description: 'Opciones de esta opción del menú: se muestran debajo, con sangría.',
+      of: [
+        defineArrayMember({
+          type: 'object',
+          name: 'menuSubLink',
+          fields: [
+            defineField({ name: 'label', title: 'Texto', type: 'string', validation: (R) => R.required() }),
+            defineField({ name: 'url', title: 'Enlace', type: 'string', validation: (R) => R.required() }),
+          ],
+          preview: { select: { title: 'label', subtitle: 'url' } },
+        }),
+      ],
+    }),
   ],
   preview: { select: { title: 'label', subtitle: 'url', h: 'highlight' }, prepare: ({ title, subtitle, h }) => ({ title: `${h ? '⭐ ' : ''}${title}`, subtitle }) },
 })

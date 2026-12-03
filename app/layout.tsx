@@ -375,7 +375,7 @@ export default async function RootLayout({
               {/* Asesor de telas con IA (Groq), abajo a la izquierda */}
               <AiChatWidget />
               <WhatsappButton 
-                phoneNumber={data?.whatsapp?.whatsappNumber || data?.settings?.whatsappNumber} 
+                phoneNumber={data?.whatsapp?.ecommerceWhatsappNumber || "573159021516"} 
                 message={data?.whatsapp?.whatsappMessage || data?.settings?.whatsappMessage} 
               />
               <MobileNav

@@ -106,6 +106,28 @@ export const coupon = defineType({
                 }),
         }),
         defineField({
+            name: 'firstPurchaseOnly',
+            title: 'Solo para la primera compra',
+            type: 'boolean',
+            initialValue: false,
+            description:
+                'El cupón solo funciona si el cliente nunca ha comprado (se reconoce por correo, celular o documento). Ideal para "BIENVENIDA10". Se revisa al finalizar la compra.',
+        }),
+        defineField({
+            name: 'onePerCustomer',
+            title: 'Una vez por cliente',
+            type: 'boolean',
+            initialValue: false,
+            description: 'Cada cliente puede usarlo en una sola compra (ej. código de Instagram).',
+        }),
+        defineField({
+            name: 'maxUses',
+            title: 'Usos máximos en total (opcional)',
+            type: 'number',
+            description: 'Ej. 50 = solo las primeras 50 compras. Vacío = sin límite. Cuentan los pedidos pagados o contraentrega.',
+            validation: (Rule) => Rule.min(1).integer(),
+        }),
+        defineField({
             name: 'scope',
             title: 'Aplica a',
             type: 'string',

@@ -23,7 +23,7 @@ export function MobileMenuItem({ item, onNavigate, usages, tones, offers, sublim
         return (
             <Link
                 href={
-                    item.label.toLowerCase().includes('tela') || item.label.toLowerCase().includes('tienda')
+                    (item as any).isCustom ? (item.link || '#') : item.label.toLowerCase().includes('tela') || item.label.toLowerCase().includes('tienda')
                       ? '/tienda' 
                       : item.label.toLowerCase().includes('insumo')
                       ? '/tienda?categoria=insumos'
@@ -44,7 +44,7 @@ export function MobileMenuItem({ item, onNavigate, usages, tones, offers, sublim
             <div className="flex items-center justify-between w-full py-3 text-lg font-light hover:text-primary border-b border-border/40">
                 <Link
                     href={
-                        item.label.toLowerCase().includes('tela') || item.label.toLowerCase().includes('tienda')
+                        (item as any).isCustom ? (item.link || '#') : item.label.toLowerCase().includes('tela') || item.label.toLowerCase().includes('tienda')
                           ? '/tienda' 
                           : item.label.toLowerCase().includes('insumo')
                           ? '/tienda?categoria=insumos'
@@ -190,16 +190,29 @@ export function MobileMenuItem({ item, onNavigate, usages, tones, offers, sublim
                             ) : (
                                 <div className="space-y-2">
                                     {col.links?.map((link, lIdx) => (
-                                        <Link
-                                            key={lIdx}
-                                            href={link.url}
-                                            onClick={onNavigate}
-                                            className={(link as any).highlight
-                                                ? "block rounded-lg bg-primary/10 px-3 py-2 text-sm font-semibold text-primary"
-                                                : "block text-sm text-muted-foreground hover:text-primary pl-2"}
-                                        >
-                                            {link.label}
-                                        </Link>
+                                        <div key={lIdx} className="space-y-2">
+                                            <Link
+                                                href={link.url}
+                                                onClick={onNavigate}
+                                                className={link.highlight
+                                                    ? "block rounded-lg bg-primary/10 px-3 py-2 text-sm font-semibold text-primary"
+                                                    : link.children?.length
+                                                    ? "block text-sm text-foreground hover:text-primary pl-2"
+                                                    : "block text-sm text-muted-foreground hover:text-primary pl-2"}
+                                            >
+                                                {link.label}
+                                            </Link>
+                                            {/* Sub-opciones del enlace */}
+                                            {!!link.children?.length && (
+                                                <div className="ml-3 space-y-2 border-l border-border/60 pl-3">
+                                                    {link.children.map((child, cIdx) => (
+                                                        <Link key={cIdx} href={child.url} onClick={onNavigate} className="block text-[13px] text-muted-foreground hover:text-primary">
+                                                            {child.label}
+                                                        </Link>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
                                     ))}
                                 </div>
                             )}

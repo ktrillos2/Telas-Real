@@ -3,12 +3,13 @@ import Link from "next/link"
 import { ArrowRight } from "lucide-react"
 import { Fraunces } from "next/font/google"
 import { stegaClean } from "next-sanity"
-import type { BannerFabric, CommercialCollection } from "@/lib/commercial-collections"
+import type { BannerFabric, CollectionTheme, CommercialCollection } from "@/lib/commercial-collections"
 import s from "./christmas-banners.module.css"
 
 /**
- * Banners de Navidad de las colecciones (Sanity → Colecciones Comerciales → Banner → "Estilo del banner"):
- * - Muestrario: abanico de retazos de las telas reales unidos con un tornillo de latón.
+ * Banners de las colecciones (Sanity → Colecciones Comerciales → Banner → "Estilo del banner"):
+ * - Muestrario: abanico de retazos de las telas reales unidos con un tornillo de latón. Toma los
+ *   colores del tema (Navidad, Halloween, Madres, Mundial…) o los "Colores propios" del admin.
  * - Guirnalda: banderines cosidos con las telas sobre una foto de luces desenfocadas.
  * - Regalo: el banner envuelto en cuadro búfalo con cinta de satén y etiqueta de cartulina.
  */
@@ -71,13 +72,43 @@ function spread(n: number, step: number, max: number): number[] {
 }
 
 // ── A · Muestrario ─────────────────────────────────────────────────────────────────────────────
+/** Colores del Muestrario por tema: [fondo 1, 2, 3, 4], acento, botón, texto del botón, brillo */
+const MUESTRARIO_COLORS: Record<CollectionTheme, [string, string, string, string, string, string, string, string]> = {
+  navidad: ["#2a5f47", "#17432f", "#0d2a1e", "#0a2118", "#e4c47e", "#f4ead6", "#0f2c21", "255,210,130"],
+  halloween: ["#c2410c", "#5b1a66", "#2e1065", "#1a0b3d", "#fdba74", "#f97316", "#1a0b3d", "255,150,60"],
+  amor: ["#9d1748", "#6d0f33", "#4c0519", "#3b0414", "#fbcfe8", "#fff1f5", "#6d0f33", "255,180,200"],
+  madres: ["#d46aa3", "#a63d86", "#6e2563", "#4a1747", "#fde2ef", "#fff0f6", "#6e2563", "255,200,225"],
+  padres: ["#3b5b85", "#26405f", "#172a42", "#0f1c2e", "#e7c9a0", "#e7c9a0", "#0f1c2e", "231,201,160"],
+  escolar: ["#2563eb", "#1d4ed8", "#1e3a8a", "#172554", "#fde047", "#facc15", "#172554", "253,224,71"],
+  mundial: ["#16a34a", "#15803d", "#14532d", "#052e16", "#fde047", "#fcd116", "#052e16", "253,224,71"],
+  marca: ["#2a7fb8", "#17567f", "#0f3a5c", "#0b2c47", "#bae6fd", "#f0f9ff", "#0f3a5c", "180,225,255"],
+  oscuro: ["#3f3f46", "#1f1f1f", "#0a0a0a", "#050505", "#e9c46a", "#d4af37", "#000000", "212,175,55"],
+}
+
+function muestrarioVars(collection: CommercialCollection): Css {
+  const [c1, c2, c3, c4, accent, btnBg, btnFg, glow] = MUESTRARIO_COLORS[collection.theme] || MUESTRARIO_COLORS.navidad
+  const own = collection.colors
+  const bg = own.bg
+    ? `radial-gradient(70% 120% at 80% 105%, ${own.bg2 || own.bg} 0%, ${own.bg} 70%)`
+    : `radial-gradient(70% 120% at 80% 105%, ${c1} 0%, ${c2} 38%, ${c3} 72%, ${c4} 100%)`
+  return {
+    "--mu-bg": bg,
+    "--mu-accent": own.accent || accent,
+    "--mu-title": own.title || "#fff",
+    "--mu-text": own.text || "rgba(255,255,255,.8)",
+    "--mu-btn-bg": own.buttonBg || btnBg,
+    "--mu-btn-fg": own.buttonText || btnFg,
+    "--mu-glow": glow,
+  }
+}
+
 export function MuestrarioBanner(props: Props) {
   const fabrics = props.collection.fabrics.slice(0, 9)
   const desk = spread(fabrics.length, 16, 128)
   const mobileCount = Math.min(fabrics.length, 7)
   const mob = spread(mobileCount, 18, 108)
   return (
-    <div className={`${s.base} ${s.muestrario}`}>
+    <div className={`${s.base} ${s.muestrario}`} style={muestrarioVars(props.collection)}>
       <div className={`${s.layer} ${s.bg}`} aria-hidden />
       <div className={s.grain} aria-hidden />
       <div className={s.glow} aria-hidden />

@@ -18,24 +18,8 @@ import { MobileMenuItem } from "@/components/mobile-menu-item"
 import { useSession } from "next-auth/react"
 import { AuthDrawer } from "@/components/auth-drawer"
 
-export interface NavLink {
-  label: string
-  url: string
-}
-
-export interface NavColumn {
-  title: string
-  contentType?: 'manual' | 'usage' | 'tone' | 'offer'
-  links: NavLink[]
-}
-
-export interface NavItem {
-  _key: string
-  label: string
-  link?: string
-  hasMegaMenu?: boolean
-  megaMenuColumns?: NavColumn[]
-}
+import { buildSiteMenu, isCompactMenu, type NavItem } from "@/lib/site-menu"
+export type { NavItem, NavColumn, NavLink } from "@/lib/site-menu"
 
 export interface HeaderConfig extends TickerStyle {
   ticker?: TickerItem[]
@@ -263,13 +247,6 @@ function TopTicker({ messages = [], isAnimated = true, hasCountdown = false, cou
   )
 }
 
-/** Menús que son solo una lista de enlaces (De tu interés, Insumos, Sobre Nosotros): desplegable compacto. */
-function isCompactMenu(item: any): boolean {
-  if (item?._key === 'de-tu-interes' || item?._key === 'insumos') return true
-  const cols = item?.megaMenuColumns || []
-  return cols.length === 1 && cols[0]?.contentType === 'links'
-}
-
 export function Header({ config, usages = [], tones = [], offers = [], sublimatedProducts = [] }: HeaderProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
@@ -319,94 +296,11 @@ export function Header({ config, usages = [], tones = [], offers = [], sublimate
     handleNavigation()
   }
 
-  // Force the menu structure according to requirements
-  const safeLabel = (m: any) => (m?.label || '').toLowerCase().trim();
-
-  let telasItem = config?.menu?.find((m: any) => safeLabel(m).includes('tela') || safeLabel(m).includes('tienda'));
-  let personalizadoItem = config?.menu?.find((m: any) => safeLabel(m).includes('personaliz'));
+  // Menú principal (el mismo en celular, lib/site-menu.ts): opciones fijas + las nuevas del admin, con sub-opciones
   const storeSettings = useStoreSettings()
-  let sobreNosotrosItem = config?.menu?.find((m: any) => safeLabel(m).includes('nosotros') || safeLabel(m).includes('conocenos') || safeLabel(m).includes('conócenos'));
-
-  // Fallbacks just in case the Sanity structure is entirely different
-  if (!telasItem && (config?.menu?.length ?? 0) > 0) telasItem = config?.menu?.[0];
-  if (!personalizadoItem && (config?.menu?.length ?? 0) > 1) personalizadoItem = config?.menu?.[1];
-  
-  // "Sobre Nosotros" con desplegable: Conócenos, Establecimientos, empleo y ventas corporativas
-  sobreNosotrosItem = {
-    ...(sobreNosotrosItem || {}),
-    _key: sobreNosotrosItem?._key || "sobre-nosotros",
-    label: sobreNosotrosItem?.label || "Sobre Nosotros",
-    link: sobreNosotrosItem?.link || "/conocenos",
-    hasMegaMenu: true,
-    megaMenuColumns: [
-      {
-        title: "",
-        contentType: "links",
-        links: storeSettings.aboutLinks
-      }
-    ]
-  } as any;
-
-  // Find or create Insumos item (with dropdown Tijeras and Hilos)
-  const defaultInsumosLinks = [
-    { label: "Todos los insumos", url: "/tienda?categoria=insumos" },
-    { label: "Hilos", url: "/tienda?categoria=hilos" },
-    { label: "Tijeras", url: "/tienda?categoria=tijeras" },
-  ];
-
-  let insumosItem = config?.menu?.find(m => safeLabel(m).includes('insumo'));
-  if (!insumosItem) {
-    insumosItem = {
-      _key: "insumos",
-      label: "Insumos",
-      link: "/tienda?categoria=insumos",
-      hasMegaMenu: true,
-      megaMenuColumns: [
-        {
-          title: "",
-          contentType: "manual",
-          links: defaultInsumosLinks
-        }
-      ]
-    };
-  } else {
-    insumosItem = {
-      ...insumosItem,
-      link: "/tienda?categoria=insumos",
-      hasMegaMenu: true,
-      megaMenuColumns: [
-        {
-          title: "",
-          contentType: "manual",
-          links: defaultInsumosLinks
-        }
-      ]
-    };
-  }
-
-  const deTuInteresItem = {
-    _key: "de-tu-interes",
-    label: "De tu Interés",
-    hasMegaMenu: true,
-    megaMenuColumns: [
-      {
-        title: "",
-        contentType: "links",
-        links: storeSettings.interestLinks
-      }
-    ]
-  };
-
-  const customMenu = [];
-  if (personalizadoItem) customMenu.push(personalizadoItem);
-  if (insumosItem) customMenu.push(insumosItem as any);
-  if (telasItem && (!personalizadoItem || telasItem._key !== personalizadoItem._key)) customMenu.push(telasItem);
-  customMenu.push(deTuInteresItem as any);
-  if (sobreNosotrosItem && (!telasItem || sobreNosotrosItem._key !== telasItem._key) && (!personalizadoItem || sobreNosotrosItem._key !== personalizadoItem._key)) customMenu.push(sobreNosotrosItem);
-
   const modifiedConfig = {
     ...config,
-    menu: customMenu
+    menu: buildSiteMenu(config, storeSettings),
   };
 
   return (
@@ -482,7 +376,7 @@ export function Header({ config, usages = [], tones = [], offers = [], sublimate
                       >
                         <Link
                           href={
-                            (item.label.toLowerCase().includes('tela') || item.label.toLowerCase().includes('tienda'))
+                            (item as any).isCustom ? (item.link || '#') : (item.label.toLowerCase().includes('tela') || item.label.toLowerCase().includes('tienda'))
                               ? '/tienda' 
                               : item.label.toLowerCase().includes('insumo')
                               ? '/tienda?categoria=insumos'
@@ -492,7 +386,7 @@ export function Header({ config, usages = [], tones = [], offers = [], sublimate
                           }
                           onClick={(e) => {
                             const label = item.label.toLowerCase().trim();
-                            const isRedirectItem = label.includes('tela') || label.includes('tienda') || label.includes('insumo') || label.includes('conocenos') || label.includes('conócenos') || label.includes('quienes somos');
+                            const isRedirectItem = !(item as any).isCustom && (label.includes('tela') || label.includes('tienda') || label.includes('insumo') || label.includes('conocenos') || label.includes('conócenos') || label.includes('quienes somos'));
                             
                             if (isRedirectItem) {
                               if (label.includes('tela') || label.includes('tienda')) {
@@ -508,7 +402,8 @@ export function Header({ config, usages = [], tones = [], offers = [], sublimate
                               } else {
                                 handleNavigation();
                               }
-                            } else if (item.hasMegaMenu) {
+                            } else if (item.hasMegaMenu && !((item as any).isCustom && item.link)) {
+                              // Las opciones nuevas del admin con enlace sí navegan al hacer clic
                               e.preventDefault();
                             }
                           }}
@@ -656,8 +551,8 @@ export function Header({ config, usages = [], tones = [], offers = [], sublimate
                                       /* FALLBACK DEFAULT LINKS */
                                       <div className={isCompactMenu(item) ? "flex flex-col gap-0.5" : "-mx-3 space-y-0.5"}>
                                         {col.links?.map((link: any, lIdx: number) => (
+                                          <div key={lIdx}>
                                           <Link
-                                            key={lIdx}
                                             href={link.url}
                                             onClick={handleNavigation}
                                             style={{ animationDelay: `${lIdx * 35}ms` }}
@@ -666,12 +561,30 @@ export function Header({ config, usages = [], tones = [], offers = [], sublimate
                                               "flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm transition-colors duration-200 animate-in fade-in-0 slide-in-from-left-1 fill-mode-both",
                                               link.highlight
                                                 ? "bg-primary/10 font-semibold text-primary hover:bg-primary/15"
+                                                : link.children?.length
+                                                ? "font-normal text-foreground hover:bg-primary/5 hover:text-primary"
                                                 : "font-light text-muted-foreground hover:bg-primary/5 hover:text-primary"
                                             )}
                                           >
                                             {link.highlight && (String(link.url).includes("puntos-atencion") ? <MapPin className="h-4 w-4" aria-hidden /> : <HelpCircle className="h-4 w-4" aria-hidden />)}
                                             {link.label}
                                           </Link>
+                                          {/* Sub-opciones del enlace */}
+                                          {link.children?.length > 0 && (
+                                            <div className="mb-1 ml-3 border-l border-border/70 pl-2">
+                                              {link.children.map((child: any, cIdx: number) => (
+                                                <Link
+                                                  key={cIdx}
+                                                  href={child.url}
+                                                  onClick={handleNavigation}
+                                                  className="block rounded-lg px-3 py-1.5 text-[13px] font-light text-muted-foreground transition-colors hover:bg-primary/5 hover:text-primary"
+                                                >
+                                                  {child.label}
+                                                </Link>
+                                              ))}
+                                            </div>
+                                          )}
+                                          </div>
                                         ))}
                                       </div>
                                     )}
@@ -688,7 +601,7 @@ export function Header({ config, usages = [], tones = [], offers = [], sublimate
                     <Link
                       key={item._key}
                       href={
-                        item.label.toLowerCase() === 'telas' || item.label.toLowerCase() === 'tela' 
+                        (item as any).isCustom ? (item.link || '#') : item.label.toLowerCase() === 'telas' || item.label.toLowerCase() === 'tela' 
                           ? '/tienda' 
                           : item.label.toLowerCase().includes('insumo')
                           ? '/tienda?categoria=insumos'

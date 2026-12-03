@@ -1,5 +1,18 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-03 — Rollo cerrado, colecciones de temporada, mega menú con sub-opciones y cupones de primera compra
+- **Venta por rollo cerrado** (ficha de producto): selector "Por metros | Rollo cerrado". El rollo se cobra desde el precio Mayorista (2.ª lista) y baja a Alto volumen / Premium según los rollos (rangos "1 a 3 rollos", "4 a 15"...). En el carrito y el checkout se cuenta en rollos enteros; el servidor vuelve a calcular el precio (`isRoll`, mínimo precio medio si se compra el rollo completo). Admin: Precios por volumen → "Venta por rollo cerrado" y "Kilos de un rollo cerrado" (general y por referencia).
+- `stegaClean` en la lista de precios: en desarrollo y vistas previas de Vercel ninguna palabra coincidía con las telas (caracteres invisibles de Sanity).
+- **Colecciones de temporada** (antes solo Navidad): plantillas "Colección de Halloween / Mes escolar / Madres / Padres / Amor y amistad / Mundial / Black Friday" con colores y textos propios; acción "Duplicar para otra fecha"; se prende/apaga con "Activa" y fechas. Banner Muestrario con los colores de cada tema.
+- **Diseños por fecha sin importar la tela**: campo "Fechas / etiquetas" en Imágenes Sublimadas y "Agregar solos los diseños de estas fechas" en la colección; cada diseño usa su propia tela. La herramienta Diseños Sublimados etiqueta en bloque y agrega con tela automática. También cuentan las subcategorías (ej. "NAVIDAD TENDENCIA", "EQUIPOS DE FUTBOL").
+- **Mega menú**: opciones nuevas desde Encabezado → Menú Principal (se muestran entre Telas y De tu Interés), sub-opciones en cada enlace, "Destacar" y "Ocultar del menú". Los menús de Ajustes de la tienda también aceptan sub-opciones. Menú armado en `lib/site-menu.ts` (escritorio y celular); el menú actual no cambia.
+- **Cupones**: "Solo para la primera compra", "Una vez por cliente" y "Usos máximos en total", verificados al crear el pedido (cuentan solo pedidos pagados/enviados/entregados; cliente por correo, celular o documento).
+- **Promoción masiva**: el "Porcentaje de Descuento Base" ahora rebaja el precio de todas las telas participantes (tienda, ficha y carrito), no solo al final del carrito.
+- **Ofertas y Lo más vendido**: telas elegidas a mano en Configuración Tienda Inicio (orden, "mostrar solo las elegidas").
+- **Inicio**: Servicios arriba de "Qué dicen nuestros clientes"; Navidad con el mismo ancho que las demás secciones y menos espacios entre secciones.
+- **Diseños sublimados**: imágenes de más calidad (1600 px) y más grandes en el selector y el asistente; miniaturas recortadas aparte.
+- **Carritos abandonados**: los mensajes con código van al WhatsApp de e-commerce (315 902 1516, editable en Ajustes de WhatsApp).
+
 ## 2026-12-01 — Reseñas en telas unificadas
 - Error "references non-existent document tela-satin-x-metros-elegante": la ficha unificada enviaba su id (no es un documento de Sanity) y Sanity rechazaba la reseña. Ahora la ficha envía el id del color elegido y la API solo enlaza el producto si existe (por id o por slug); si no, la reseña se guarda igual por slug/familia. Referencia débil (`weak`) para no bloquear el borrado de productos.
 - El aviso de error ya no muestra el texto técnico de Sanity: "No pudimos publicar tu reseña" con descripción, igual que el aviso de éxito. El formulario conserva lo escrito.
