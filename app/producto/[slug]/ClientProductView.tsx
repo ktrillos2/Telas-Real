@@ -707,6 +707,47 @@ export default function ClientProductView({ product, featuredProducts, initialRe
         );
     };
 
+    // "Ideal para", tonos y descripción: van debajo de los colores / diseños
+    const productInfoBlock = (
+        <>
+                            {/* Usages (Usos) */}
+                            {product.usages && product.usages.length > 0 && (
+                                <div className="mb-4">
+                                    <p className="text-sm font-semibold mb-2">Ideal para:</p>
+                                    <div className="flex flex-wrap gap-2">
+                                        {product.usages.map((usage: any) => (
+                                            <span key={usage.slug || usage.title} className="text-xs px-2 py-1 border border-border rounded-md">
+                                                {usage.title}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Tones (Tonos) */}
+                            {!isSublimadoProduct() && product.tones && product.tones.length > 0 && (
+                                <div className="mb-4">
+                                    <p className="text-sm font-semibold mb-2">Tonos disponibles:</p>
+                                    <div className="flex flex-wrap gap-2">
+                                        {product.tones.map((tone: any) => (
+                                            <span key={tone.slug || tone.title} className="flex items-center gap-1 text-xs px-2 py-1 border border-border rounded-md">
+                                                {tone.value && <span className="w-3 h-3 rounded-full border border-gray-300" style={{ backgroundColor: tone.value }}></span>}
+                                                {tone.title}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {product.short_description && (
+                                <div
+                                    className="text-sm font-light text-muted-foreground mb-6"
+                                    dangerouslySetInnerHTML={{ __html: product.short_description }}
+                                />
+                            )}
+        </>
+    )
+
     return (
         <div className="min-h-screen">
             <main className="py-12">
@@ -1104,42 +1145,6 @@ export default function ClientProductView({ product, featuredProducts, initialRe
                                 )}
                             </div>
 
-                            {/* Usages (Usos) */}
-                            {product.usages && product.usages.length > 0 && (
-                                <div className="mb-4">
-                                    <p className="text-sm font-semibold mb-2">Ideal para:</p>
-                                    <div className="flex flex-wrap gap-2">
-                                        {product.usages.map((usage: any) => (
-                                            <span key={usage.slug || usage.title} className="text-xs px-2 py-1 border border-border rounded-md">
-                                                {usage.title}
-                                            </span>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Tones (Tonos) */}
-                            {!isSublimadoProduct() && product.tones && product.tones.length > 0 && (
-                                <div className="mb-4">
-                                    <p className="text-sm font-semibold mb-2">Tonos disponibles:</p>
-                                    <div className="flex flex-wrap gap-2">
-                                        {product.tones.map((tone: any) => (
-                                            <span key={tone.slug || tone.title} className="flex items-center gap-1 text-xs px-2 py-1 border border-border rounded-md">
-                                                {tone.value && <span className="w-3 h-3 rounded-full border border-gray-300" style={{ backgroundColor: tone.value }}></span>}
-                                                {tone.title}
-                                            </span>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            {product.short_description && (
-                                <div
-                                    className="text-sm font-light text-muted-foreground mb-6"
-                                    dangerouslySetInnerHTML={{ __html: product.short_description }}
-                                />
-                            )}
-
                             {/* Color Variants Selector (Grouped fabrics) */}
                             {!isSublimadoProduct() && inStockColorVariants.length > 0 && (
                                 <div className="mb-6 p-4 md:p-5 bg-muted/30 rounded-2xl border border-border">
@@ -1274,9 +1279,11 @@ export default function ClientProductView({ product, featuredProducts, initialRe
                                 </div>
                             )}
 
+                            {!isSublimadoProduct() && productInfoBlock}
+
                             <div className="space-y-6">
                                 {/* Precio por volumen (lista PRECIOS WEB, editable en Sanity) */}
-                                {!isUnit && !isRollMode && (
+                                {!isUnit && !isRollMode && !isSublimadoProduct() && (
                                     <VolumePriceTable
                                         productId={selectedColorVariant?.id || product.id}
                                         name={selectedColorVariant ? `${product.name} (${selectedColorVariant.name})` : product.name}
@@ -1382,6 +1389,23 @@ export default function ClientProductView({ product, featuredProducts, initialRe
                                     />
                                 )}
 
+                                {/* Sublimados: información y aviso de precio debajo de los diseños */}
+                                {isSublimadoProduct() && (
+                                    <div>
+                                        {productInfoBlock}
+                                        {!isUnit && !isRollMode && (
+                                            <VolumePriceTable
+                                                productId={selectedColorVariant?.id || product.id}
+                                                name={selectedColorVariant ? `${product.name} (${selectedColorVariant.name})` : product.name}
+                                                slug={selectedColorVariant?.slug || product.slug}
+                                                isSublimated
+                                                meters={quantity}
+                                                yieldFallback={yieldValueFromSanity}
+                                            />
+                                        )}
+                                    </div>
+                                )}
+
                                 <div className="space-y-3">
                                     {process.env.NEXT_PUBLIC_ENABLE_PURCHASES === 'false' ? (
                                         <Button
@@ -1457,8 +1481,12 @@ export default function ClientProductView({ product, featuredProducts, initialRe
 
                                 {/* Product Attributes (Detailed) */}
                                 {product.attributes && product.attributes.length > 0 && (
-                                    <div className="border-t border-border pt-6">
-                                        <h3 className="text-lg font-normal mb-4">Detalles del Producto</h3>
+                                    <details className="group border-t border-border pt-6">
+                                        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+                                            <h3 className="text-lg font-normal">Detalles del Producto</h3>
+                                            <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+                                        </summary>
+                                        <div className="mt-4">
                                         <div className="space-y-3 text-sm font-light">
                                             {product.attributes.map((attr: any, idx: number) => (
                                                 attr.visible && (
@@ -1483,7 +1511,8 @@ export default function ClientProductView({ product, featuredProducts, initialRe
                                             <FileText className="w-3.5 h-3.5" />
                                             <span>Ver Ficha Técnica Completa ⌄</span>
                                         </button>
-                                    </div>
+                                        </div>
+                                    </details>
                                 )}
                             </div>
                         </div>

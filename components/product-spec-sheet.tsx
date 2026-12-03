@@ -11,6 +11,7 @@ import {
   Droplets,
   Download,
   ZoomIn,
+  ChevronDown,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
@@ -586,12 +587,15 @@ export function ProductSpecSheet({ product }: ProductSpecSheetProps) {
 
       {/* Cuidados del tejido */}
       {careTips.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="text-base sm:text-lg md:text-xl font-light text-foreground flex items-center gap-2">
-            <Droplets className="w-5 h-5 text-primary" />
-            <span>{cuidadosAttr ? "Cuidados de la Tela" : "Recomendaciones Generales de Cuidado"}</span>
-          </h3>
-          <ul className="grid gap-2 sm:grid-cols-2">
+        <details className="group rounded-xl border border-border/60">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-4 [&::-webkit-details-marker]:hidden">
+            <h3 className="text-base sm:text-lg md:text-xl font-light text-foreground flex items-center gap-2">
+              <Droplets className="w-5 h-5 text-primary" />
+              <span>{cuidadosAttr ? "Cuidados de la Tela" : "Recomendaciones Generales de Cuidado"}</span>
+            </h3>
+            <ChevronDown className="w-5 h-5 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <ul className="grid gap-2 sm:grid-cols-2 px-4 pb-4">
             {careTips.map((tip, idx) => (
               <li
                 key={idx}
@@ -602,7 +606,7 @@ export function ProductSpecSheet({ product }: ProductSpecSheetProps) {
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       )}
 
       {/* Imagen de la ficha técnica (cargada desde Sanity / Edición Masiva) */}
@@ -648,20 +652,21 @@ export function ProductSpecSheet({ product }: ProductSpecSheetProps) {
         </div>
       )}
 
-      {/* Nota técnica de pie */}
-      <div className="p-4 sm:p-5 rounded-xl bg-muted/30 border border-border/60 text-sm sm:text-base text-muted-foreground font-light leading-relaxed flex items-start gap-3">
-        <FileText className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-        <div>
-          <p className="text-base sm:text-lg font-medium text-foreground mb-1">
+      {/* Nota técnica de pie (desplegable) */}
+      <details className="group rounded-xl bg-muted/30 border border-border/60 text-sm sm:text-base text-muted-foreground font-light leading-relaxed">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
+          <span className="flex items-center gap-3 text-base sm:text-lg font-medium text-foreground">
+            <FileText className="w-5 h-5 text-primary flex-shrink-0" />
             Nota de Calidad Textil Telas Real
-          </p>
-          <p>
-            Los datos reflejados en esta ficha técnica corresponden a las especificaciones físicas y
-            químicas del tejido. Los rendimientos en metros por kilo son aproximados y pueden presentar
-            variaciones mínimas normales de lote según las condiciones de hilatura y fijación del tinte.
-          </p>
-        </div>
-      </div>
+          </span>
+          <ChevronDown className="w-5 h-5 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <p className="px-4 pb-4 sm:px-5 sm:pb-5">
+          Los datos reflejados en esta ficha técnica corresponden a las especificaciones físicas y
+          químicas del tejido. Los rendimientos en metros por kilo son aproximados y pueden presentar
+          variaciones mínimas normales de lote según las condiciones de hilatura y fijación del tinte.
+        </p>
+      </details>
     </section>
   )
 }

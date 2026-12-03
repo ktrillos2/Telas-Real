@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-03 — Ficha de producto: información debajo de colores/diseños y desplegables
+- "Ideal para", tonos, descripción corta y el aviso de precio preferencial (kilos) se muestran debajo del selector de colores; en sublimados, debajo de "Selecciona tu Diseño".
+- "Detalles del Producto", "Recomendaciones generales de cuidado" y "Nota de calidad textil" ahora son desplegables (cerrados por defecto).
+
 ## 2026-12-03 — Ordenar colecciones arrastrando + vista previa grande en Edición Masiva
 
 - Colecciones de temporada: la lista del panel ahora se ordena arrastrando (plugin `@sanity/orderable-document-list` 1.x, campo `orderRank`). El inicio usa ese orden; las colecciones sin orden usan el antiguo "Orden en el inicio" (campo oculto).
