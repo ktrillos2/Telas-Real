@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-03 — Aviso de precio preferencial sin metros
+- El aviso de la ficha ya no dice "(unos N m de esta tela)": queda "Recuerda: si llevas más de 25 kilos, el precio cambia y tienes un precio preferencial." (texto por defecto en `lib/volume-pricing.ts` y en el admin).
+
 ## 2026-12-03 — Rollo cerrado, colecciones de temporada, mega menú con sub-opciones y cupones de primera compra
 - **Venta por rollo cerrado** (ficha de producto): selector "Por metros | Rollo cerrado". El rollo se cobra desde el precio Mayorista (2.ª lista) y baja a Alto volumen / Premium según los rollos (rangos "1 a 3 rollos", "4 a 15"...). En el carrito y el checkout se cuenta en rollos enteros; el servidor vuelve a calcular el precio (`isRoll`, mínimo precio medio si se compra el rollo completo). Admin: Precios por volumen → "Venta por rollo cerrado" y "Kilos de un rollo cerrado" (general y por referencia).
 - `stegaClean` en la lista de precios: en desarrollo y vistas previas de Vercel ninguna palabra coincidía con las telas (caracteres invisibles de Sanity).

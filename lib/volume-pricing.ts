@@ -56,7 +56,7 @@ export const DEFAULT_VOLUME_SETTINGS: VolumeSettings = {
   premiumFromKg: 400,
   stackWithPromotions: false,
   showTableOnProduct: true,
-  productNotice: "Recuerda: si llevas más de {kg} kilos (unos {metros} m de esta tela), el precio cambia y tienes un precio preferencial.",
+  productNotice: "Recuerda: si llevas más de {kg} kilos, el precio cambia y tienes un precio preferencial.",
   labels: { retail: "Por cortes", medio: "Mayorista", alto: "Alto volumen", premium: "Premium" },
   rollSalesEnabled: true,
   defaultRollKg: 25,

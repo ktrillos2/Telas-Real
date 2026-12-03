@@ -131,7 +131,7 @@ export const volumePricingSettings = defineType({
       title: 'Texto del aviso en la ficha',
       type: 'text',
       rows: 2,
-      initialValue: 'Recuerda: si llevas más de {kg} kilos (unos {metros} m de esta tela), el precio cambia y tienes un precio preferencial.',
+      initialValue: 'Recuerda: si llevas más de {kg} kilos, el precio cambia y tienes un precio preferencial.',
       description: '{kg} se cambia por los kilos del nivel Medio y {metros} por los metros equivalentes de cada tela. Se muestra solo en telas con precio por volumen.',
     }),
     defineField({ name: 'label_retail', title: 'Nombre del nivel Retail', type: 'string', initialValue: 'Por cortes' }),
