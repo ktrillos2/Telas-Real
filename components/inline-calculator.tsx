@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { ArrowRightLeft, Calculator } from "lucide-react"
+import { ArrowRightLeft, Calculator, ChevronDown } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 
@@ -43,19 +43,38 @@ export function InlineCalculator({ pricePerKilo, pricePerMeter, yieldValue }: In
     }
   }
 
+  const [open, setOpen] = useState(false)
   return (
     <div className="mt-4 p-4 bg-muted/30 border border-border/50 rounded-xl space-y-4">
-      <div className="flex items-center justify-between border-b border-border/50 pb-3">
-        <h4 className="text-sm font-medium flex items-center gap-2">
-          <Calculator className="h-4 w-4" />
-          Calculadora de equivalencia
-        </h4>
-        <Button variant="ghost" size="sm" onClick={handleToggleMode} className="h-8 text-xs gap-1 px-2">
-          <ArrowRightLeft className="h-3 w-3" />
-          Invertir
-        </Button>
+      {/* Desplegable: cerrada por defecto para no alargar la ficha */}
+      <div className={`flex items-center justify-between gap-2 ${open ? "border-b border-border/50 pb-3" : ""}`}>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="flex flex-1 items-center justify-between gap-2 text-left cursor-pointer"
+        >
+          <h4 className="text-sm font-medium flex items-center gap-2">
+            <Calculator className="h-4 w-4" />
+            Calculadora de equivalencia
+          </h4>
+          {!open && <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden />}
+        </button>
+        {open && (
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="sm" onClick={handleToggleMode} className="h-8 text-xs gap-1 px-2">
+              <ArrowRightLeft className="h-3 w-3" />
+              Invertir
+            </Button>
+            <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar calculadora" className="p-1 cursor-pointer">
+              <ChevronDown className="h-4 w-4 rotate-180 text-muted-foreground" aria-hidden />
+            </button>
+          </div>
+        )}
       </div>
 
+      {open && (
+      <>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-2">
           <label className="text-xs text-muted-foreground block">
@@ -100,6 +119,8 @@ export function InlineCalculator({ pricePerKilo, pricePerMeter, yieldValue }: In
             * El valor indicado por la calculadora es aproximado, ya que el costo final se determina con base en el peso real de los cortes.
           </p>
         </div>
+      )}
+      </>
       )}
     </div>
   )

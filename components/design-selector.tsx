@@ -40,6 +40,15 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null)
   const abortControllerRef = useRef<AbortController | null>(null)
 
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  // Flechas: avanzan una "pantalla" de 3 columnas
+  const scrollDesigns = (dir: 1 | -1) => {
+    const el = scrollerRef.current
+    if (el) el.scrollBy({ left: dir * el.clientWidth, behavior: "smooth" })
+  }
+  useEffect(() => {
+    scrollerRef.current?.scrollTo({ left: 0 })
+  }, [page])
   const ITEMS_PER_PAGE = 40
 
   // Fetch Designs
@@ -309,10 +318,6 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
         )}
       </AnimatePresence>
 
-      {/* Celular: 2 filas que se deslizan de lado a lado (menos scroll hacia abajo).
-          Desde tablet: cuadrícula de 4-5 por fila. */}
-      <p className="sm:hidden -mb-1 text-right text-xs text-muted-foreground">Desliza para ver más diseños →</p>
-      <div className="grid grid-flow-col grid-rows-2 auto-cols-[30%] gap-2.5 overflow-x-auto overscroll-x-contain snap-x snap-mandatory pb-2 [scrollbar-width:thin] sm:grid-flow-row sm:grid-rows-none sm:auto-cols-auto sm:grid-cols-4 sm:overflow-visible sm:pb-0 sm:gap-3 xl:grid-cols-5">
         {/* Upload Button Card (Triggers Modal) */}
         <Dialog 
           open={isUploadModalOpen} 
@@ -324,20 +329,16 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
           }}
         >
           <DialogTrigger asChild>
-            <div
-              className={`snap-start relative w-full h-full border-2 border-dashed rounded-xl flex flex-col items-center justify-center p-1 cursor-pointer transition-all duration-300 aspect-square text-center gap-1 group
+            <button
+              type="button"
+              className={`w-full flex items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer
                 ${selectedDesignId === 'custom'
                   ? 'border-primary bg-primary/5 text-primary'
-                  : 'border-border hover:border-primary/50 hover:bg-muted/50 text-muted-foreground hover:text-foreground'}`}
+                  : 'border-border text-muted-foreground hover:border-primary/50 hover:bg-muted/50 hover:text-foreground'}`}
             >
-              <div className="p-1.5 rounded-full bg-muted group-hover:bg-background transition-colors">
-                <Upload className="h-4 w-4" />
-              </div>
-              <div className="space-y-0 text-xs leading-tight">
-                <p className="font-semibold">Subir</p>
-                <p className="opacity-70">diseño</p>
-              </div>
-            </div>
+              <Upload className="h-4 w-4" />
+              Subir mi propio diseño (PDF)
+            </button>
           </DialogTrigger>
           <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader>
@@ -497,9 +498,25 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
           </DialogContent>
         </Dialog>
 
+      {/* 6 diseños a la vista (2 filas de 3); el resto se desliza de lado a lado */}
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">Desliza para ver más diseños →</p>
+        <div className="flex gap-1.5">
+          <button type="button" aria-label="Diseños anteriores" onClick={() => scrollDesigns(-1)} className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/50 cursor-pointer">
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button type="button" aria-label="Más diseños" onClick={() => scrollDesigns(1)} className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/50 cursor-pointer">
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+      <div
+        ref={scrollerRef}
+        className="grid grid-flow-col grid-rows-2 auto-cols-[calc((100%-1.25rem)/3)] gap-2.5 overflow-x-auto overscroll-x-contain snap-x snap-mandatory scroll-smooth pb-2 [scrollbar-width:thin]"
+      >
         {/* Loading State */}
         {loading ? (
-          Array.from({ length: 11 }).map((_, i) => (
+          Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="snap-start aspect-square bg-muted animate-pulse rounded-xl" />
           ))
         ) : (

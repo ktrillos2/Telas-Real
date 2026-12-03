@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-03 — Diseños: 6 a la vista con flechas; calculadora desplegable
+- Selector de diseños (celular y escritorio): 6 diseños visibles (2 filas de 3) y el resto se desliza de lado a lado, con flechas ‹ ›. "Subir mi propio diseño (PDF)" pasa a ser un botón encima de la galería.
+- "Calculadora de equivalencia" ahora es desplegable (cerrada por defecto).
+
 ## 2026-12-03 — Diseños sublimados en celular: 2 filas deslizables
 - En celular el selector de diseños muestra 2 filas de 3 que se deslizan de lado a lado (con imán por tarjeta y aviso "Desliza para ver más"), en lugar de una cuadrícula larga hacia abajo. Desde tablet sigue la cuadrícula de 4-5 por fila.
 
