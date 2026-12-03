@@ -1,5 +1,8 @@
 "use client"
 
+import { ACTIVE_BADGE_PROJECTION } from "@/lib/badge"
+import { DesignBadge } from "@/components/design-badge"
+
 import { useState, useEffect, useRef } from "react"
 import { client } from "@/sanity/lib/client"
 import { groq } from "next-sanity"
@@ -59,7 +62,8 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
             "imageUrl": image.asset->url + "?auto=format&w=1600&q=90",
             "thumbUrl": image.asset->url + "?auto=format&w=420&h=420&fit=crop&q=85",
             category,
-            subcategory
+            subcategory,
+            ${ACTIVE_BADGE_PROJECTION}
           },
           "total": count(*[_type == "imagenSublimada" && isActive != false && (
              !defined($category) || $category == "TODOS" || $category == "todos" || lower(category) == lower($category) || category match $categoryTerms
@@ -199,7 +203,7 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
       .fetch(
         groq`*[_type == "imagenSublimada" && _id == $id && isActive != false && !(_id in path("drafts.**"))][0]{
           _id, name, "imageUrl": image.asset->url + "?auto=format&w=1600&q=90",
-          "thumbUrl": image.asset->url + "?auto=format&w=420&h=420&fit=crop&q=85", category, subcategory
+          "thumbUrl": image.asset->url + "?auto=format&w=420&h=420&fit=crop&q=85", category, subcategory, ${ACTIVE_BADGE_PROJECTION}
         }`,
         { id: initialDesignId }
       )
@@ -512,6 +516,7 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
                 className="object-cover transition-transform group-hover:scale-105"
                 sizes="(max-width: 768px) 33vw, 160px"
               />
+              <DesignBadge badge={design.badge} badgeStyle={design.badgeStyle} size="xs" />
 
               {/* Overlay Info */}
               <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-center items-center p-1 text-white text-center">

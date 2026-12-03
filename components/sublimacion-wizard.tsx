@@ -1,5 +1,8 @@
 "use client"
 
+import { ACTIVE_BADGE_PROJECTION } from "@/lib/badge"
+import { DesignBadge } from "@/components/design-badge"
+
 import { useState, useEffect, useMemo, useRef } from "react"
 import { useEventSalePrice } from "@/lib/hooks/use-event-price"
 import Image from "next/image"
@@ -137,7 +140,8 @@ export function SublimacionWizard({
             "imageUrl": image.asset->url + "?auto=format&w=1600&q=90",
             "thumbUrl": image.asset->url + "?auto=format&w=360&h=360&fit=crop&q=85",
             category,
-            subcategory
+            subcategory,
+            ${ACTIVE_BADGE_PROJECTION}
           },
           "total": count(*[_type == "imagenSublimada" && isActive != false ${categoryFilter} ${searchFilter}])
         }`
@@ -661,6 +665,7 @@ export function SublimacionWizard({
                           className="object-cover"
                           sizes="(max-width: 768px) 33vw, 160px"
                         />
+                        <DesignBadge badge={d.badge} badgeStyle={d.badgeStyle} size="xs" />
                         {isSelected && (
                           <div className="absolute inset-0 bg-primary/25 flex items-center justify-center">
                             <div className="bg-primary text-white p-0.5 rounded-full shadow">

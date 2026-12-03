@@ -1,4 +1,6 @@
 import { groq, stegaClean } from "next-sanity"
+import { ACTIVE_BADGE_PROJECTION } from "@/lib/badge"
+import type { BadgeStyle } from "@/lib/badge-style"
 import { cachedClient, client } from "@/sanity/lib/client"
 import { urlFor } from "@/sanity/lib/image"
 import { productPublicPath } from "@/lib/product-url"
@@ -33,6 +35,9 @@ export interface CollectionCard {
   imageUrl: string
   /** Diseño en el círculo (solo cuando la foto principal es de ambiente) */
   circleUrl?: string
+  /** Etiqueta del diseño (sin importar la tela) */
+  badge?: string
+  badgeStyle?: BadgeStyle | null
   alt: string
 }
 
@@ -83,7 +88,7 @@ const PROJECTION = `{
     "product": product->{
       _id, title, "slug": slug.current, stockStatus, stock_status, "image": images[0]
     },
-    "design": design->{ _id, name, isActive, image, category, "dims": image.asset->metadata.dimensions }
+    "design": design->{ _id, name, isActive, image, category, "dims": image.asset->metadata.dimensions, ${ACTIVE_BADGE_PROJECTION} }
   }
 }`
 
@@ -106,7 +111,7 @@ const fabricsAndTaggedQuery = (patternCount: number) => groq`{
       ? "[]"
       : `*[_type == "imagenSublimada" && isActive != false && defined(image.asset) && !(_id in path("drafts.**"))
       && (count(tags[@ in $tags]) > 0 || ${Array.from({ length: patternCount }, (_, i) => `subcategory match $p${i}`).join(" || ")})]
-      | order(_createdAt desc)[0...400]{ _id, name, isActive, image, category, subcategory, tags, "dims": image.asset->metadata.dimensions }`
+      | order(_createdAt desc)[0...400]{ _id, name, isActive, image, category, subcategory, tags, "dims": image.asset->metadata.dimensions, ${ACTIVE_BADGE_PROJECTION} }`
   }
 }`
 
@@ -243,6 +248,7 @@ export function mapCollection(doc: any): CommercialCollection | null {
       imageUrl,
       circleUrl: lifestyle && design ? img(design.image, 160, 160) : undefined,
       alt: design ? `Tela ${productName} con diseño ${designName}` : `Tela ${productName}`,
+      ...(design?.badge ? { badge: stegaClean(String(design.badge)), badgeStyle: design.badgeStyle || null } : {}),
     })
   }
 

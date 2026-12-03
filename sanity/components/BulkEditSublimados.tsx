@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useClient } from 'sanity';
 import { AddToCollectionPanel } from './AddToCollectionPanel';
+import { DesignBadgePanel } from './DesignBadgePanel';
 import { Edit, Search, AlertTriangle, CheckCircle, Image as ImageIcon, Trash2, Plus, Folder, RefreshCw, X, Tag, Pencil, Layers, Check } from 'lucide-react';
 
 const Card = ({ children, style = {} }: any) => (
@@ -1170,6 +1171,9 @@ export function BulkEditSublimados() {
 
         {/* Agregar los diseños seleccionados a una Colección Comercial (ej. Navidad) */}
         <AddToCollectionPanel selectedIds={selectedDesigns} designs={designs} />
+
+        {/* Etiqueta (NUEVO, HALLOWEEN…) en los diseños seleccionados, sin importar la tela */}
+        <DesignBadgePanel selectedIds={selectedDesigns} designs={designs} />
 
         {/* CARD 3: Gestión de Categorías de Sublimación */}
         <Card style={{ borderTop: '4px solid #8b5cf6' }}>

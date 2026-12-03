@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
+import { DesignBadge } from "@/components/design-badge"
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel"
 import type { CommercialCollection, CollectionCard, CollectionTheme } from "@/lib/commercial-collections"
 import { getHomeCollections } from "@/lib/commercial-collections"
@@ -212,6 +213,7 @@ export function CollectionCardItem({ card, ring, priority = false, square = fals
           decoding="async"
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
+        <DesignBadge badge={card.badge} badgeStyle={card.badgeStyle} />
         {card.circleUrl && (
           <img
             src={card.circleUrl}
