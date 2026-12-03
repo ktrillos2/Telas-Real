@@ -1,5 +1,6 @@
 import { defineArrayMember, defineField, defineType } from 'sanity'
 import { LayoutGrid } from 'lucide-react'
+import { orderRankField, orderRankOrdering } from '@sanity/orderable-document-list'
 import { colorField } from './styleFields'
 import { DESIGN_TAG_OPTIONS, THEME_OPTIONS } from '../../lib/commercial-dates'
 
@@ -36,7 +37,10 @@ export const commercialCollection = defineType({
         { name: 'home', title: 'Tarjetas del inicio' },
         { name: 'items', title: 'Tarjetas' },
     ],
+    // Orden del inicio: se cambia arrastrando las colecciones en la lista del panel
+    orderings: [orderRankOrdering],
     fields: [
+        orderRankField({ type: 'commercialCollection', newItemPosition: 'before' }),
         defineField({
             name: 'title',
             title: 'Nombre de la colección',
@@ -91,6 +95,8 @@ export const commercialCollection = defineType({
             group: 'general',
             description: 'Número menor = más arriba (si hay varias colecciones activas).',
             initialValue: 1,
+            // Reemplazado por arrastrar en la lista; solo cuenta para colecciones aún sin ordenar
+            hidden: true,
         }),
         defineField({
             name: 'startDate',

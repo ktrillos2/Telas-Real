@@ -1,4 +1,5 @@
-import { Image, Users, Folder, Building2, Settings, History, LifeBuoy, Briefcase, Star } from 'lucide-react'
+import { Image, Users, Folder, Building2, Settings, History, LifeBuoy, Briefcase, Star, CalendarDays, Plus } from 'lucide-react'
+import { orderableDocumentListDeskItem } from '@sanity/orderable-document-list'
 import type { StructureResolver } from 'sanity/structure'
 import { COMMERCIAL_DATES } from '../lib/commercial-dates'
 
@@ -200,18 +201,30 @@ export const structure: StructureResolver = (S, context) =>
                     .title('Promociones y Descuentos — Solo una puede estar activa')
                     .defaultOrdering([{ field: 'isActive', direction: 'desc' }, { field: 'title', direction: 'asc' }])
                 ),
-              S.listItem()
-                .title('🗓️ Colecciones de temporada (Navidad, Halloween, Madres…)')
-                .child(
-                  S.documentTypeList('commercialCollection')
-                    .title('Colecciones de temporada')
-                    .defaultOrdering([{ field: 'homeOrder', direction: 'asc' }, { field: '_createdAt', direction: 'desc' }])
-                    // "+": colección en blanco o precargada para cada fecha comercial
-                    .initialValueTemplates([
-                      S.initialValueTemplateItem('commercialCollection'),
-                      ...COMMERCIAL_DATES.map((d) => S.initialValueTemplateItem(`commercialCollection-${d.id}`)),
-                    ])
-                ),
+              // Arrastrar ⠿ cambia el orden en el inicio (campo orderRank)
+              orderableDocumentListDeskItem({
+                type: 'commercialCollection',
+                id: 'colecciones-temporada',
+                title: '🗓️ Colecciones de temporada (Navidad, Halloween, Madres…)',
+                icon: CalendarDays,
+                S,
+                context,
+                createIntent: false,
+                // "+": colección en blanco o precargada para cada fecha comercial
+                menuItems: [
+                  S.menuItem()
+                    .title('Nueva colección en blanco')
+                    .icon(Plus)
+                    .intent({ type: 'create', params: { type: 'commercialCollection', template: 'commercialCollection' } })
+                    .serialize(),
+                  ...COMMERCIAL_DATES.map((d) =>
+                    S.menuItem()
+                      .title(`Nueva: ${d.name}`)
+                      .intent({ type: 'create', params: { type: 'commercialCollection', template: `commercialCollection-${d.id}` } })
+                      .serialize()
+                  ),
+                ],
+              }),
               S.listItem()
                 .title('🛒 Recuperación de carritos abandonados')
                 .child(

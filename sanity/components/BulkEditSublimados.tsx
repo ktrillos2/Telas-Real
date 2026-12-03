@@ -1423,7 +1423,7 @@ export function BulkEditSublimados() {
                       style={{ cursor: 'pointer', width: '16px', height: '16px' }}
                     />
                   </th>
-                  <th style={{ padding: '12px', width: '60px' }}>Vista Previa</th>
+                  <th style={{ padding: '12px', width: '140px' }}>Vista Previa</th>
                   <th style={{ padding: '12px', fontWeight: 600 }}>Nombre</th>
                   <th style={{ padding: '12px', fontWeight: 600 }}>Categoría</th>
                   <th style={{ padding: '12px', fontWeight: 600 }}>Subcategoría</th>
@@ -1458,11 +1458,11 @@ export function BulkEditSublimados() {
                       </td>
                       <td style={{ padding: '12px' }}>
                         {p.imageUrl ? (
-                          <div style={{ width: '48px', height: '48px', borderRadius: '4px', overflow: 'hidden', border: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}>
-                            <img src={p.imageUrl} alt={p.name || 'Diseño'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          <div style={{ width: '120px', height: '120px', borderRadius: '8px', overflow: 'hidden', border: '1px solid #e5e7eb', backgroundColor: '#f3f4f6' }}>
+                            <img src={`${p.imageUrl}?w=240&h=240&fit=crop&auto=format&q=75`} loading="lazy" alt={p.name || 'Diseño'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                           </div>
                         ) : (
-                          <div style={{ width: '48px', height: '48px', borderRadius: '4px', border: '1px solid #e5e7eb', backgroundColor: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <div style={{ width: '120px', height: '120px', borderRadius: '4px', border: '1px solid #e5e7eb', backgroundColor: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             <ImageIcon size={20} color="#9ca3af" />
                           </div>
                         )}

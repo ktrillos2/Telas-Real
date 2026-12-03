@@ -1,5 +1,10 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-03 — Ordenar colecciones arrastrando + vista previa grande en Edición Masiva
+
+- Colecciones de temporada: la lista del panel ahora se ordena arrastrando (plugin `@sanity/orderable-document-list` 1.x, campo `orderRank`). El inicio usa ese orden; las colecciones sin orden usan el antiguo "Orden en el inicio" (campo oculto).
+- El menú "+" de la lista mantiene "Nueva colección en blanco" y una opción por cada fecha comercial.
+- Edición Masiva de diseños sublimados: vista previa de 48 px a 120 px, cargando una miniatura de 240 px (antes se descargaba la imagen original) y con carga diferida.
 ## 2026-12-03 — "MÁS VENDIDO" según los pedidos
 - Se quita la etiqueta fija de Brush en `lib/unified-fabrics.ts`. Ahora "MÁS VENDIDO" la lleva la tela con más metros vendidos en pedidos confirmados de los últimos 90 días, todos sus colores juntos (`lib/best-seller.ts`, `/api/best-seller`, `useIsBestSeller`), en las tarjetas y en la ficha. Se recalcula cada hora. Hoy: Tela Satín (92 m), luego Crepe (78) y Brush Standard (67).
 

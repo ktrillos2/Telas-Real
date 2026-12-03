@@ -499,12 +499,12 @@ export async function getHomeCollections(): Promise<CommercialCollection[]> {
       if (created) {
         const fresh = await client
           .withConfig({ useCdn: false })
-          .fetch<any[]>(groq`*[${VISIBLE_FILTER} && showOnHome != false] | order(coalesce(homeOrder, 99) asc, _createdAt desc)[0...4]${PROJECTION}`)
+          .fetch<any[]>(groq`*[${VISIBLE_FILTER} && showOnHome != false] | order(defined(orderRank) desc, orderRank asc, coalesce(homeOrder, 99) asc, _createdAt desc)[0...4]${PROJECTION}`)
         return (await resolveDesignFabrics(fresh || [])).map(mapCollection).filter((c): c is CommercialCollection => !!c && c.items.length > 0)
       }
     }
     const docs = await cachedClient.fetch<any[]>(
-      groq`*[${VISIBLE_FILTER} && showOnHome != false] | order(coalesce(homeOrder, 99) asc, _createdAt desc)[0...4]${PROJECTION}`
+      groq`*[${VISIBLE_FILTER} && showOnHome != false] | order(defined(orderRank) desc, orderRank asc, coalesce(homeOrder, 99) asc, _createdAt desc)[0...4]${PROJECTION}`
     )
     return (await resolveDesignFabrics(docs || [])).map(mapCollection).filter((c): c is CommercialCollection => !!c && c.items.length > 0)
   } catch (error) {

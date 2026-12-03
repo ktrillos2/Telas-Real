@@ -36,7 +36,7 @@ export function AddToCollectionPanel({ selectedIds, designs }: Props) {
   const load = async () => {
     const [cols, prods] = await Promise.all([
       client.fetch(
-        `*[_type == "commercialCollection"] | order(coalesce(homeOrder, 99) asc, _createdAt desc){ _id, title, isActive, "count": count(items) }`
+        `*[_type == "commercialCollection"] | order(defined(orderRank) desc, orderRank asc, coalesce(homeOrder, 99) asc, _createdAt desc){ _id, title, isActive, "count": count(items) }`
       ),
       client.fetch(`*[${SUBLIMATED_FILTER}] | order(title asc){ _id, title, designCategory, customDesignCategory }`),
     ])
