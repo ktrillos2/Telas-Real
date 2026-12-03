@@ -45,6 +45,8 @@ export function AiChatWidget() {
   const [messages, setMessages] = useState<Message[]>([{ role: "assistant", text: storeSettings.aiWelcome || WELCOME }])
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
+  // Una conversación = un registro en el admin (Consultas de los clientes)
+  const conversationId = useRef<string>("")
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -66,7 +68,16 @@ export function AiChatWidget() {
   const send = async (raw: string) => {
     const text = raw.trim()
     if (text.length < 3 || loading) return
-    const history = messages.filter((m) => m.role === "user").map((m) => m.text).slice(-3)
+    // Contexto para la IA: últimos mensajes del cliente y del asesor (sin el saludo ni errores)
+    const history = messages
+      .slice(1)
+      .filter((m) => m.text && !("error" in m && m.error))
+      .map((m) => ({ role: m.role, text: m.text }))
+      .slice(-6)
+    if (!conversationId.current) {
+      conversationId.current =
+        typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    }
     setMessages((prev) => [...prev, { role: "user", text }])
     setInput("")
     setLoading(true)
@@ -74,7 +85,7 @@ export function AiChatWidget() {
       const res = await fetch("/api/ai-search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: text, history, page: window.location.pathname }),
+        body: JSON.stringify({ query: text, history, conversationId: conversationId.current, page: window.location.pathname }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data?.error || "No pude responder en este momento.")

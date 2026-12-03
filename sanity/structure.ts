@@ -543,19 +543,19 @@ export const structure: StructureResolver = (S, context) =>
                 .title('⚙️ Instrucciones y lo que no vendemos')
                 .child(S.document().schemaType('aiAdvisorSettings').documentId('aiAdvisorSettings').title('Asesor de telas (IA)')),
               S.listItem()
-                .title('💬 Consultas de los clientes')
+                .title('💬 Conversaciones de los clientes')
                 .child(
                   S.documentTypeList('aiSearchLog')
                     .title('Consultas al asesor')
-                    .defaultOrdering([{ field: 'createdAt', direction: 'desc' }])
+                    .defaultOrdering([{ field: 'updatedAt', direction: 'desc' }, { field: 'createdAt', direction: 'desc' }])
                 ),
               S.listItem()
-                .title('🚫 Consultas sin tela disponible')
+                .title('🚫 Conversaciones sin tela disponible')
                 .child(
                   S.documentTypeList('aiSearchLog')
                     .title('No lo tenemos')
                     .filter('_type == "aiSearchLog" && notAvailable == true')
-                    .defaultOrdering([{ field: 'createdAt', direction: 'desc' }])
+                    .defaultOrdering([{ field: 'updatedAt', direction: 'desc' }, { field: 'createdAt', direction: 'desc' }])
                 ),
             ])
         ),

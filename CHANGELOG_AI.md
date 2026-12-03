@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-03 — Asesor de telas: una conversación por registro y contexto completo
+- Toda la conversación del chat se guarda en un solo documento (`aichat-<id>`), con los mensajes del cliente y del asesor, telas recomendadas y "no lo tenemos". Lista ordenada por último mensaje.
+- La IA recibe los últimos 6 mensajes (cliente y asesor), no solo las preguntas del cliente, y la regla de seguir el mismo tema: si antes se dijo "no lo tenemos" (ej. tapizar), no recomienda telas para eso en el siguiente mensaje.
+
 ## 2026-12-03 — Rollos cerrados: vincular por categoría, uso, tono o nombre
 - Nuevo en Catálogo: "🧻 Rollos cerrados". El "+" crea un producto ya marcado como rollo; el interruptor "Producto de venta por rollo cerrado" ya no aparece en las telas normales.
 - El rollo se vincula a telas con filtros (categorías, usos, tonos, palabras en el nombre) y/o telas elegidas a mano (`rollLink`). Con varios filtros deben cumplirse todos; dentro de un filtro basta con uno. Vista previa en vivo con las telas vinculadas.

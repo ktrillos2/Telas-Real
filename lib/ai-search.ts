@@ -194,7 +194,8 @@ Responde SOLO con un JSON válido con esta forma:
 - "offTopic": true solo si no tiene NADA que ver con telas o costura (ej. el clima). Aun así recomienda 3 telas populares y en "answer" invítalo amablemente a contarte qué quiere confeccionar.
 - "notAvailable": true si el cliente pide algo que NO vendemos (lista de abajo) o si ninguna tela del catálogo sirve de verdad para ese uso. En ese caso "picks": [], "searchTerm": "" y en "answer" dilo con amabilidad, sin recomendar otra tela.
 - "colors": colores que pidió el cliente (ej. "rojo", "azul cielo"); [] si no pidió color.
-- "searchTerm": 1 a 3 palabras para buscar en la tienda (ej. "lino").`
+- "searchTerm": 1 a 3 palabras para buscar en la tienda (ej. "lino").
+- Lee la CONVERSACIÓN ANTERIOR para entender el mensaje nuevo: "y en rojo?", "cuál me recomiendas?" o "qué telas tienen?" siguen hablando del mismo uso. Si ese uso es algo que NO vendemos (o ya le dijiste que no lo tenemos), sigue respondiendo "notAvailable": true y no recomiendes telas para ese uso. No te contradigas con lo que ya respondiste.`
 
 function buildSystemPrompt(settings: AdvisorSettings): string {
   const notAvailable = settings.notAvailable.length
@@ -203,7 +204,7 @@ function buildSystemPrompt(settings: AdvisorSettings): string {
   return `${settings.instructions}${notAvailable}\n\n${RESPONSE_FORMAT}`
 }
 
-async function callGroq(query: string, catalog: string, history: string[] = [], systemPrompt: string): Promise<any> {
+async function callGroq(query: string, catalog: string, history: ChatTurn[] = [], systemPrompt: string): Promise<any> {
   const apiKey = process.env.GROQ_API_KEY
   if (!apiKey) throw new Error("GROQ_API_KEY no configurada")
   const model = process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL
@@ -217,7 +218,7 @@ async function callGroq(query: string, catalog: string, history: string[] = [], 
       { role: "system", content: systemPrompt },
       {
         role: "user",
-        content: `CATÁLOGO:\n${catalog}\n\n${history.length ? `MENSAJES ANTERIORES DEL CLIENTE (contexto): ${history.join(" | ")}\n` : ""}CLIENTE: ${query}`,
+        content: `CATÁLOGO:\n${catalog}\n\n${history.length ? `CONVERSACIÓN ANTERIOR (contexto, de la más antigua a la más reciente):\n${history.map((h) => `${h.role === "user" ? "Cliente" : "Asesor"}: ${h.text}`).join("\n")}\n\n` : ""}MENSAJE NUEVO DEL CLIENTE: ${query}`,
       },
     ],
   }
@@ -336,16 +337,23 @@ const answerCache = new Map<string, { at: number; result: AiSearchResult }>()
 const ANSWER_TTL = 6 * 60 * 60 * 1000
 const MAX_CACHE = 500
 
-export async function aiSearch(rawQuery: string, rawHistory: string[] = []): Promise<AiSearchResult> {
+export interface ChatTurn {
+  role: "user" | "assistant"
+  text: string
+}
+
+export async function aiSearch(rawQuery: string, rawHistory: Array<string | ChatTurn> = []): Promise<AiSearchResult> {
   const query = String(rawQuery || "").replace(/\s+/g, " ").trim().slice(0, 200)
-  // Conversación del chat: últimos mensajes del cliente como contexto (ej. "y en color rojo?")
-  const history = (Array.isArray(rawHistory) ? rawHistory : [])
-    .map((h) => String(h || "").replace(/\s+/g, " ").trim().slice(0, 200))
-    .filter(Boolean)
-    .slice(-3)
+  // Conversación del chat: últimos mensajes del cliente y del asesor (ej. "y en color rojo?")
+  const history: ChatTurn[] = (Array.isArray(rawHistory) ? rawHistory : [])
+    .map((h): ChatTurn => (typeof h === "string" ? { role: "user", text: h } : { role: h?.role === "assistant" ? "assistant" : "user", text: String(h?.text || "") }))
+    .map((h) => ({ ...h, text: h.text.replace(/\s+/g, " ").trim().slice(0, 300) }))
+    .filter((h) => h.text)
+    .slice(-6)
+  const userHistory = history.filter((h) => h.role === "user").map((h) => h.text)
   const settings = await getAdvisorSettings()
   // Al cambiar la configuración en el admin (_rev) las respuestas guardadas dejan de valer
-  const cacheKey = settings.rev + "::" + norm([...history, query].join(" || ")).replace(/[^a-z0-9ñ| ]/g, "")
+  const cacheKey = settings.rev + "::" + norm([...history.map((h) => `${h.role}:${h.text}`), query].join(" || ")).replace(/[^a-z0-9ñ| ]/g, "")
   const cached = answerCache.get(cacheKey)
   if (cached && Date.now() - cached.at < ANSWER_TTL) return { ...cached.result, fromCache: true }
 
@@ -380,7 +388,7 @@ export async function aiSearch(rawQuery: string, rawHistory: string[] = []): Pro
       answerCache.set(cacheKey, { at: Date.now(), result })
       return result
     }
-    const filled = ensurePicks(aiPicks, [...history, query].join(" "))
+    const filled = ensurePicks(aiPicks, [...userHistory, query].join(" "))
     const didYouMean = String(ai?.didYouMean || "").trim().slice(0, 80)
     let answer = String(ai?.answer || "").trim().slice(0, 400)
     if (!answer || (!aiPicks.length && filled.usedPopular)) {
@@ -397,7 +405,7 @@ export async function aiSearch(rawQuery: string, rawHistory: string[] = []): Pro
     }
   } catch (error) {
     console.error("[ai-search] Groq no respondió, se usa búsqueda por palabras:", error)
-    const filled = ensurePicks([], [...history, query].join(" "))
+    const filled = ensurePicks([], [...userHistory, query].join(" "))
     result = {
       answer: filled.usedPopular
         ? "No encontré coincidencias exactas, pero te recomiendo estas telas populares:"
