@@ -32,24 +32,45 @@ const toLink = (e: AdminEntry): HelpLink => ({ id: e.id, title: e.title, path: e
 // ── Sesión del admin ──
 // Quien tiene sesión en el admin (con cookie o con token) puede leer el documento privado
 // "secrets.adminHelp" y manda su clave en cada pregunta. Sin sesión no se puede leer.
-// El servidor crea el documento la primera vez y recuerda la clave 5 minutos.
+// El servidor crea la clave y la cambia cada día: quien pierde el acceso al admin no puede leer
+// la nueva. Cada servidor la recuerda 1 minuto; si Sanity falla, espera 30 s para reintentar.
 const sanity = process.env.SANITY_API_TOKEN
   ? createClient({ projectId, dataset, apiVersion, useCdn: false, token: process.env.SANITY_API_TOKEN, perspective: "raw" })
   : null
+const KEY_MAX_AGE = 24 * 60 * 60_000
 let keyCache: { key: string; until: number } | null = null
+let keyRetryAt = 0
+
+type KeyDoc = { _rev: string; key?: string; rotatedAt?: string } | null
 
 async function helpKey(): Promise<string | null> {
   if (keyCache && keyCache.until > Date.now()) return keyCache.key
-  if (!sanity) return null
-  const read = () => sanity.fetch<string | null>(`*[_id == $id][0].key`, { id: ADMIN_HELP_KEY_ID })
-  let key = await read()
-  if (!key) {
-    await sanity.createIfNotExists({ _id: ADMIN_HELP_KEY_ID, _type: "adminHelpKey", key: randomBytes(24).toString("hex") })
-    key = await read()
+  if (!sanity || keyRetryAt > Date.now()) return null
+  try {
+    const read = () => sanity.fetch<KeyDoc>(`*[_id == $id][0]{ _rev, key, rotatedAt }`, { id: ADMIN_HELP_KEY_ID })
+    let doc = await read()
+    if (!doc?.key || !(Date.now() - Date.parse(doc.rotatedAt || "") < KEY_MAX_AGE)) {
+      const fresh = { key: randomBytes(24).toString("hex"), rotatedAt: new Date().toISOString() }
+      if (doc) {
+        // Si otro servidor la cambió al mismo tiempo, este cambio falla y se usa la suya
+        await sanity
+          .patch(ADMIN_HELP_KEY_ID)
+          .ifRevisionId(doc._rev)
+          .set(fresh)
+          .commit()
+          .catch((error) => console.warn("Ayuda del admin: no se cambió la clave:", (error as Error)?.message))
+      } else {
+        await sanity.createIfNotExists({ _id: ADMIN_HELP_KEY_ID, _type: "adminHelpKey", ...fresh })
+      }
+      doc = await read()
+    }
+    if (!doc?.key) throw new Error("el documento no tiene clave")
+    keyCache = { key: doc.key, until: Date.now() + 60_000 }
+    return doc.key
+  } catch (error) {
+    keyRetryAt = Date.now() + 30_000
+    throw error
   }
-  if (!key) return null
-  keyCache = { key, until: Date.now() + 5 * 60_000 }
-  return key
 }
 
 function sameKey(a: string, b: string): boolean {
@@ -58,7 +79,7 @@ function sameKey(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y)
 }
 
-// ── Límite por conexión para cuidar el consumo de Groq ──
+// ── Límite por conexión para cuidar el consumo de Groq (solo preguntas con sesión) ──
 const hits = new Map<string, number[]>()
 function rateLimited(ip: string): boolean {
   const now = Date.now()
@@ -157,10 +178,6 @@ async function askGroq(question: string, history: Turn[], candidates: AdminEntry
 }
 
 export async function POST(req: NextRequest) {
-  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "anon"
-  if (rateLimited(ip)) {
-    return NextResponse.json({ error: "Muchas preguntas seguidas. Espera unos minutos." }, { status: 429 })
-  }
   let expected: string | null = null
   try {
     expected = await helpKey()
@@ -173,6 +190,11 @@ export async function POST(req: NextRequest) {
   const key = (req.headers.get(ADMIN_HELP_KEY_HEADER) || "").trim()
   if (!key || !sameKey(key, expected)) {
     return NextResponse.json({ error: "Inicia sesión en el admin para usar la ayuda con IA." }, { status: 401 })
+  }
+  // El límite cuenta solo las preguntas con sesión: así nadie sin clave puede agotárselo a otro
+  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "anon"
+  if (rateLimited(ip)) {
+    return NextResponse.json({ error: "Muchas preguntas seguidas. Espera unos minutos." }, { status: 429 })
   }
 
   let question = ""
