@@ -116,7 +116,7 @@ export default defineConfig({
       return prev
     }
   },
-  // Chat de ayuda flotante (abajo a la izquierda): dónde está cada cosa y botones para ir
+  // Chat de ayuda flotante (abajo en el centro): dónde está cada cosa y botones para ir
   studio: {
     components: {
       layout: AdminLayout,
