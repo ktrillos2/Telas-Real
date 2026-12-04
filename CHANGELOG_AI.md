@@ -4,7 +4,7 @@
 - «Nuestra Tienda» (inicio): las telas elegidas a mano en «Configuración Tienda Inicio» para Unicolor y Sublimados ya no se muestran si están agotadas (antes salían con la etiqueta «AGOTADO», ej. Lino Poliester Crudo PFD). El catálogo de la pestaña Sublimados también deja fuera las agotadas (antes solo las ponía al final).
 - Rollo cerrado: la opción «Rollo cerrado» de la ficha de una tela solo aparece si el rollo está disponible.
 - Blog: una tela recomendada dentro de un artículo no se muestra si está agotada (se quita antes de armar el carrusel, sin dejar huecos).
-- `isOutOfStock` (`lib/home-picks.ts`) limpia los caracteres invisibles que Sanity agrega en desarrollo y en las vistas previas de Vercel; antes ahí una tela agotada se veía como disponible.
+- `isOutOfStock` (`lib/home-picks.ts`) limpia los caracteres invisibles que Sanity agrega en desarrollo y en las vistas previas de Vercel; antes ahí una tela agotada se veía como disponible. Además revisa los dos campos de stock (`stockStatus` y `stock_status`): basta con que uno diga agotado, igual que los filtros de las consultas.
 - La ficha de una tela agotada sigue abriendo desde un enlace directo y dice «Agotado».
 
 ## 2026-12-04 — Admin reorganizado, Guía y chat de ayuda

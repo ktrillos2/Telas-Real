@@ -43,11 +43,13 @@ export interface HomePicks {
   bestSellersOnlySelected?: boolean
 }
 
-export const isOutOfStock = (p: any) => {
-  // stegaClean: en desarrollo y en las vistas previas de Vercel Sanity agrega caracteres invisibles al texto
-  const status = String(stegaClean(p?.stockStatus || p?.stock_status) || "").toLowerCase()
-  return status === "outofstock" || status === "agotado" || status === "exhausted"
-}
+// Agotada si cualquiera de los dos campos lo dice (igual que los filtros GROQ).
+// stegaClean: en desarrollo y en las vistas previas de Vercel Sanity agrega caracteres invisibles al texto
+export const isOutOfStock = (p: any) =>
+  [p?.stockStatus, p?.stock_status].some((value) => {
+    const status = String(stegaClean(value) || "").toLowerCase()
+    return status === "outofstock" || status === "agotado" || status === "exhausted"
+  })
 
 /** Producto de Sanity → props de la tarjeta. */
 export function mapHomeProduct(p: any) {
