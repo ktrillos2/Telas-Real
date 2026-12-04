@@ -68,7 +68,7 @@ export const ADMIN_MAP: AdminEntry[] = [
     route: `${C} Guía: ¿dónde está cada cosa? (primera opción del menú)`,
     keywords: ["guia", "ayuda", "donde esta", "mapa", "indice", "todo el admin", "opciones del admin"],
     steps: ["Busca lo que quieres cambiar en el buscador de la guía.", "Pulsa «Ir» y el admin te lleva directo a esa opción."],
-    tip: "También puedes preguntarle al chat de ayuda (botón redondo abajo a la izquierda).",
+    tip: "También puedes preguntarle al chat de ayuda (botón redondo abajo en el centro).",
   },
   {
     id: "publicar",

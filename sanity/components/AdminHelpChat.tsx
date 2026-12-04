@@ -7,7 +7,7 @@ import { OPEN_HELP_CHAT_EVENT, useAdminNavigate } from './adminNavigation'
 import { StepList } from './StepList'
 
 /**
- * Chat de ayuda flotante del admin (botón redondo abajo a la izquierda).
+ * Chat de ayuda flotante del admin (botón redondo abajo en el centro).
  * Dice dónde está cada opción, el paso a paso y trae botones para ir.
  * No guarda nada: es solo para ubicarse (no va a "Conversaciones" del asesor de telas).
  * La IA corre en app/api/admin-help; si no responde, se usa la guía (lib/admin-map.ts).
@@ -163,7 +163,8 @@ export function AdminHelpChat() {
         <div
           style={{
             position: 'fixed',
-            left: 12,
+            left: '50%',
+            transform: 'translateX(-50%)',
             bottom: 72,
             zIndex: 900,
             width: 'min(400px, calc(100vw - 24px))',
@@ -281,7 +282,7 @@ export function AdminHelpChat() {
         </div>
       )}
 
-      <div style={{ position: 'fixed', left: 12, bottom: 12, zIndex: 900 }}>
+      <div style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 12, zIndex: 900 }}>
         <Button
           tone="primary"
           radius="full"

@@ -13,7 +13,7 @@ import {
 import { apiVersion, dataset, projectId } from "@/sanity/env"
 
 /**
- * Chat de ayuda del admin (botón redondo abajo a la izquierda en /admin).
+ * Chat de ayuda del admin (botón redondo abajo en el centro en /admin).
  * Dice dónde está cada opción y el paso a paso, con botones para ir.
  * Solo responde a personas con sesión en el admin y NO guarda nada
  * (no va a "Asesor de telas (IA) → Conversaciones").
