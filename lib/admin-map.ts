@@ -1079,6 +1079,14 @@ export const adminHref = (path: string): string => (path.startsWith("/") ? path 
 /** true si la dirección es una página aparte (no una herramienta del admin) */
 export const isExternalAdminPage = (path: string): boolean => path.startsWith("/")
 
+/**
+ * Clave para usar la IA del chat de ayuda. Vive en un documento privado de Sanity
+ * (un id con punto no se puede leer sin sesión): el admin la lee con la sesión de quien
+ * está conectado (sirve con cookie o con token) y la manda en cada pregunta a app/api/admin-help.
+ */
+export const ADMIN_HELP_KEY_ID = "secrets.adminHelp"
+export const ADMIN_HELP_KEY_HEADER = "x-admin-help-key"
+
 const BY_ID = new Map(ADMIN_MAP.map((e) => [e.id, e]))
 export const getAdminEntry = (id: string): AdminEntry | undefined => BY_ID.get(id)
 

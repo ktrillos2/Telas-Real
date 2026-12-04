@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createHash } from "crypto"
-import { ADMIN_MAP, getAdminEntry, searchAdminMap, sectionTitle, type AdminEntry } from "@/lib/admin-map"
-import { projectId } from "@/sanity/env"
+import { randomBytes, timingSafeEqual } from "crypto"
+import { createClient } from "next-sanity"
+import {
+  ADMIN_HELP_KEY_HEADER,
+  ADMIN_HELP_KEY_ID,
+  ADMIN_MAP,
+  getAdminEntry,
+  searchAdminMap,
+  sectionTitle,
+  type AdminEntry,
+} from "@/lib/admin-map"
+import { apiVersion, dataset, projectId } from "@/sanity/env"
 
 /**
  * Chat de ayuda del admin (botón redondo abajo a la izquierda en /admin).
@@ -20,41 +29,44 @@ type HelpLink = { id: string; title: string; path: string; route: string }
 
 const toLink = (e: AdminEntry): HelpLink => ({ id: e.id, title: e.title, path: e.path, route: e.route })
 
-// ── Sesión del admin: se valida el token de Sanity de quien pregunta (se recuerda 10 min) ──
-const verified = new Map<string, { userId: string; until: number }>()
+// ── Sesión del admin ──
+// Quien tiene sesión en el admin (con cookie o con token) puede leer el documento privado
+// "secrets.adminHelp" y manda su clave en cada pregunta. Sin sesión no se puede leer.
+// El servidor crea el documento la primera vez y recuerda la clave 5 minutos.
+const sanity = process.env.SANITY_API_TOKEN
+  ? createClient({ projectId, dataset, apiVersion, useCdn: false, token: process.env.SANITY_API_TOKEN, perspective: "raw" })
+  : null
+let keyCache: { key: string; until: number } | null = null
 
-async function adminUserId(req: NextRequest): Promise<string | null> {
-  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim()
-  if (!token || token.length > 500) return null
-  const key = createHash("sha256").update(token).digest("hex")
-  const hit = verified.get(key)
-  if (hit && hit.until > Date.now()) return hit.userId
-  try {
-    const res = await fetch(`https://${projectId}.api.sanity.io/v2021-06-07/users/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-      signal: AbortSignal.timeout(6000),
-    })
-    if (!res.ok) return null
-    const me = await res.json()
-    if (!me?.id) return null
-    if (verified.size > 500) verified.clear()
-    verified.set(key, { userId: String(me.id), until: Date.now() + 10 * 60_000 })
-    return String(me.id)
-  } catch {
-    return null
+async function helpKey(): Promise<string | null> {
+  if (keyCache && keyCache.until > Date.now()) return keyCache.key
+  if (!sanity) return null
+  const read = () => sanity.fetch<string | null>(`*[_id == $id][0].key`, { id: ADMIN_HELP_KEY_ID })
+  let key = await read()
+  if (!key) {
+    await sanity.createIfNotExists({ _id: ADMIN_HELP_KEY_ID, _type: "adminHelpKey", key: randomBytes(24).toString("hex") })
+    key = await read()
   }
+  if (!key) return null
+  keyCache = { key, until: Date.now() + 5 * 60_000 }
+  return key
 }
 
-// ── Límite por persona para cuidar el consumo de Groq ──
+function sameKey(a: string, b: string): boolean {
+  const x = Buffer.from(a)
+  const y = Buffer.from(b)
+  return x.length === y.length && timingSafeEqual(x, y)
+}
+
+// ── Límite por conexión para cuidar el consumo de Groq ──
 const hits = new Map<string, number[]>()
-function rateLimited(userId: string): boolean {
+function rateLimited(ip: string): boolean {
   const now = Date.now()
-  const recent = (hits.get(userId) || []).filter((t) => now - t < 10 * 60_000)
+  const recent = (hits.get(ip) || []).filter((t) => now - t < 10 * 60_000)
   recent.push(now)
-  hits.set(userId, recent)
-  if (hits.size > 1000) hits.clear()
-  return recent.length > 40
+  hits.set(ip, recent)
+  if (hits.size > 2000) hits.clear()
+  return recent.length > 60
 }
 
 // ── Respuesta sin IA: lo más parecido del mapa ──
@@ -145,12 +157,22 @@ async function askGroq(question: string, history: Turn[], candidates: AdminEntry
 }
 
 export async function POST(req: NextRequest) {
-  const userId = await adminUserId(req)
-  if (!userId) {
-    return NextResponse.json({ error: "Inicia sesión en el admin para usar la ayuda con IA." }, { status: 401 })
-  }
-  if (rateLimited(userId)) {
+  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "anon"
+  if (rateLimited(ip)) {
     return NextResponse.json({ error: "Muchas preguntas seguidas. Espera unos minutos." }, { status: 429 })
+  }
+  let expected: string | null = null
+  try {
+    expected = await helpKey()
+  } catch (error) {
+    console.error("Ayuda del admin: no se pudo leer la clave:", (error as Error)?.message)
+  }
+  if (!expected) {
+    return NextResponse.json({ error: "La ayuda con IA no está disponible ahora." }, { status: 503 })
+  }
+  const key = (req.headers.get(ADMIN_HELP_KEY_HEADER) || "").trim()
+  if (!key || !sameKey(key, expected)) {
+    return NextResponse.json({ error: "Inicia sesión en el admin para usar la ayuda con IA." }, { status: 401 })
   }
 
   let question = ""
