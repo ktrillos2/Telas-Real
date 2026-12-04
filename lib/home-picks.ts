@@ -1,3 +1,4 @@
+import { stegaClean } from "next-sanity"
 import { ACTIVE_BADGE_PROJECTION } from "@/lib/badge"
 import { baseIsAutomaticPrice, effectiveSalePrice, isPriceTier, isPromotionActive, type PromotionSettings } from "@/lib/promotions"
 
@@ -43,7 +44,8 @@ export interface HomePicks {
 }
 
 export const isOutOfStock = (p: any) => {
-  const status = String(p?.stockStatus || p?.stock_status || "").toLowerCase()
+  // stegaClean: en desarrollo y en las vistas previas de Vercel Sanity agrega caracteres invisibles al texto
+  const status = String(stegaClean(p?.stockStatus || p?.stock_status) || "").toLowerCase()
   return status === "outofstock" || status === "agotado" || status === "exhausted"
 }
 

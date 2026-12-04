@@ -103,7 +103,7 @@ export async function ProductTabs() {
       `, offerCandidateParams(promo), { next: { revalidate: 3600 } }),
       // 4. Sublimados catalog
       client.fetch(groq`
-        *[_type == "product" && count(images) > 0 && !(
+        *[_type == "product" && stockStatus != "outOfStock" && stock_status != "outofstock" && count(images) > 0 && !(
           references(*[_type == "category" && (slug.current in ["tijeras", "hilos", "insumos"])]._id) ||
           title match "*tijera*" || title match "*hilo*" || slug.current match "*tijera*" || slug.current match "*hilo*"
         ) && (
@@ -166,8 +166,9 @@ export async function ProductTabs() {
     fetchedSublimados = (sublimadosData || []).map(mapProduct)
 
     selectedProducts = {
-      selectedSublimados: (configData?.sublimados || []).filter(Boolean).map(mapProduct),
-      selectedUnicolor: (configData?.unicolor || []).filter(Boolean).map(mapProduct),
+      // Elegidas a mano en el admin: las agotadas no se muestran
+      selectedSublimados: (configData?.sublimados || []).filter((p: any) => p?._id && !isOutOfStock(p)).map(mapProduct),
+      selectedUnicolor: (configData?.unicolor || []).filter((p: any) => p?._id && !isOutOfStock(p)).map(mapProduct),
       selectedOfertas: fetchedOfertas,
       ofertasOnlySelected: !!picks?.ofertasOnlySelected && pickedOfertas.length > 0
     } as any

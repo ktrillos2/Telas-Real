@@ -264,6 +264,8 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             "slug": slug,
             price,
             salePrice,
+            stockStatus,
+            stock_status,
             "mainImage": images[0]
           }
         }

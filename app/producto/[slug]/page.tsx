@@ -293,7 +293,7 @@ export default async function ProductoPage({ params, searchParams }: Props) {
   const rollProduct = product.soldByRoll || rollIds.length === 0 ? null : await (async () => {
     const [rolls, fabrics] = await Promise.all([
       cachedClient.fetch<any[]>(groq`
-        *[_type == "product" && soldByRoll == true && !(_id in path("drafts.**"))] | order(_createdAt asc){
+        *[_type == "product" && soldByRoll == true && stockStatus != "outOfStock" && stock_status != "outofstock" && !(_id in path("drafts.**"))] | order(_createdAt asc){
           "id": _id, "name": title, "slug": slug.current, price, "sale_price": coalesce(salePrice, sale_price),
           "image": images[0].asset->url + "?auto=format&w=800&q=80",
           "images": images[]{ "src": asset->url + "?auto=format&w=1200&q=80", "id": _key, "thumbnail": asset->url + "?auto=format&w=200&q=70", "alt": alt },

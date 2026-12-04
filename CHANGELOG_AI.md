@@ -1,5 +1,12 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-04 — Las telas agotadas ya no aparecen en el inicio
+- «Nuestra Tienda» (inicio): las telas elegidas a mano en «Configuración Tienda Inicio» para Unicolor y Sublimados ya no se muestran si están agotadas (antes salían con la etiqueta «AGOTADO», ej. Lino Poliester Crudo PFD). El catálogo de la pestaña Sublimados también deja fuera las agotadas (antes solo las ponía al final).
+- Rollo cerrado: la opción «Rollo cerrado» de la ficha de una tela solo aparece si el rollo está disponible.
+- Blog: una tela recomendada dentro de un artículo no se muestra si está agotada.
+- `isOutOfStock` (`lib/home-picks.ts`) limpia los caracteres invisibles que Sanity agrega en desarrollo y en las vistas previas de Vercel; antes ahí una tela agotada se veía como disponible.
+- La ficha de una tela agotada sigue abriendo desde un enlace directo y dice «Agotado».
+
 ## 2026-12-04 — Admin reorganizado, Guía y chat de ayuda
 - Menú «Contenido» agrupado por tema: Guía, Ventas y pedidos, Telas y productos, Diseños sublimados, Promociones/cupones/temporadas, Páginas de la web, Encabezado/menú/pie de página, Atención al cliente y reseñas, WhatsApp, Asesor de telas (IA), Mayoristas (ERP) y Configuración general. Cada opción tiene id fijo (direcciones estables) y se conservan filtros, órdenes, plantillas y documentos únicos.
 - Herramientas de la barra de arriba (vistas personalizadas) con nombres claros y en orden de uso: Panel de ventas, Edición masiva, Diseños sublimados, Precios por volumen, Agrupar colores, Reseñas Google, Enviar SMS, Mayoristas CRM, Reporte calculadora, Vista previa blog y Consultas GROQ. Cada una tiene además un acceso «Herramienta · …» dentro de su sección del menú.
