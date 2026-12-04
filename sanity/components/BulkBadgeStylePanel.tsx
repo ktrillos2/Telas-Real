@@ -87,7 +87,7 @@ export function BulkBadgeStylePanel({
         <div style={{ ...labelStyle, marginBottom: 0, fontSize: '0.8rem' }}>
           <Palette size={15} /> Estilo de la etiqueta (colores y tarjeta)
         </div>
-        <div style={{ display: 'flex', gap: 6 }}>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {([
             ['keep', 'No cambiar'],
             ['set', 'Aplicar este estilo'],
@@ -109,11 +109,13 @@ export function BulkBadgeStylePanel({
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 220px', gap: 20, alignItems: 'start' }}>
-        <div style={{ display: 'grid', gap: 14, opacity: mode === 'set' ? 1 : 0.45, pointerEvents: mode === 'set' ? 'auto' : 'none' }}>
+      {/* Se acomoda al ancho: en un recuadro angosto (ej. «Etiqueta de los diseños» en Diseños sublimados)
+          la vista previa baja debajo de los colores en vez de taparlos */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
+        <div style={{ flex: '1 1 260px', minWidth: 0, display: 'grid', gap: 14, opacity: mode === 'set' ? 1 : 0.45, pointerEvents: mode === 'set' ? 'auto' : 'none' }}>
           <ColorRow title="Color de fondo" value={value.bgColor} onChange={set('bgColor')} />
           <ColorRow title="Color del texto" value={value.textColor} onChange={set('textColor')} />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 10 }}>
             <div>
               <div style={labelStyle}>Tipografía</div>
               <select value={value.font} onChange={(e) => set('font')(e.target.value)} style={selectStyle}>
@@ -140,8 +142,8 @@ export function BulkBadgeStylePanel({
           )}
         </div>
 
-        {/* Tarjeta de vista previa (como en la tienda) */}
-        <div>
+        {/* Tarjeta de vista previa (como en la tienda); si baja de línea queda centrada */}
+        <div style={{ flex: '0 1 220px', minWidth: 0, margin: '0 auto' }}>
           <div style={{ ...labelStyle, justifyContent: 'center' }}>Vista previa</div>
           <div style={{ background: 'white', borderRadius: 14, border: '1px solid #e5e7eb', overflow: 'hidden', boxShadow: '0 4px 14px rgba(15,23,42,.08)' }}>
             <div style={{ position: 'relative', aspectRatio: '1 / 1', background: '#f1f5f9' }}>

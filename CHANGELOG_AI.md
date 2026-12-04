@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-04 — Etiqueta de los diseños: el panel de estilo ya no se monta
+- Diseños sublimados → «Etiqueta de los diseños»: en una pantalla ancha la tarjeta queda angosta (~360px) y la vista previa tapaba los colores; además se montaban los títulos Tipografía, Efecto y Forma.
+- El panel de estilo (`sanity/components/BulkBadgeStylePanel.tsx`) ahora se acomoda al ancho: si no cabe al lado, la vista previa baja debajo de los colores, y las listas y los botones pasan a otra fila. En Edición masiva se ve igual que antes.
+
 ## 2026-12-04 — Las telas agotadas ya no aparecen en el inicio
 - «Nuestra Tienda» (inicio): las telas elegidas a mano en «Configuración Tienda Inicio» para Unicolor y Sublimados ya no se muestran si están agotadas (antes salían con la etiqueta «AGOTADO», ej. Lino Poliester Crudo PFD). El catálogo de la pestaña Sublimados también deja fuera las agotadas (antes solo las ponía al final).
 - Rollo cerrado: la opción «Rollo cerrado» de la ficha de una tela solo aparece si el rollo está disponible.
