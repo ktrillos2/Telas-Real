@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-04 — Chat de ayuda: «¿Falta configurar algo?»
+- El chat de ayuda del admin (ahora abajo en el centro) revisa la configuración publicada cuando preguntan si falta configurar algo (o por campos vacíos) y lista lo pendiente, «Importante» primero, con botón «Ir» a cada pantalla (`lib/admin-checks.ts`).
+- Revisa: números y mensaje de WhatsApp, correos y hora de corte (Datos generales), logo, menú y contador vencido del encabezado, contacto y redes del pie, banners activos, telas del inicio, texto SEO del inicio, carritos abandonados e instrucciones del asesor IA. No cambia nada.
+
 ## 2026-12-04 — Etiqueta de los diseños: el panel de estilo ya no se monta
 - Diseños sublimados → «Etiqueta de los diseños»: en una pantalla ancha la tarjeta queda angosta (~360px) y la vista previa tapaba los colores; además se montaban los títulos Tipografía, Efecto y Forma.
 - El panel de estilo (`sanity/components/BulkBadgeStylePanel.tsx`) ahora se acomoda al ancho: si no cabe al lado, la vista previa baja debajo de los colores, y las listas y los botones pasan a otra fila. En Edición masiva se ve igual que antes.

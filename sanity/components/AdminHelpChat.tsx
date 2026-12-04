@@ -3,6 +3,7 @@ import { Box, Button, Card, Flex, Spinner, Stack, Text, TextArea } from '@sanity
 import { ArrowRight, Compass, Send, X } from 'lucide-react'
 import { useClient, type LayoutProps } from 'sanity'
 import { ADMIN_HELP_KEY_HEADER, ADMIN_HELP_KEY_ID, getAdminEntry, searchAdminMap, type AdminEntry } from '../../lib/admin-map'
+import { CONFIG_CHECK_QUERY, findConfigIssues, isConfigCheckQuestion } from '../../lib/admin-checks'
 import { OPEN_HELP_CHAT_EVENT, useAdminNavigate } from './adminNavigation'
 import { StepList } from './StepList'
 
@@ -19,6 +20,7 @@ type Msg =
   | { role: 'assistant'; text: string; steps: string[]; links: HelpLink[]; ai: boolean }
 
 const SUGGESTIONS = [
+  '¿Falta configurar algo?',
   '¿Dónde cambio la cinta de anuncios de arriba?',
   '¿Cómo le pongo una etiqueta a un producto?',
   'Crear un cupón de descuento',
@@ -91,6 +93,27 @@ export function AdminHelpChat() {
     }
   }, [client])
 
+  // «¿Falta configurar algo?»: revisa lo publicado y lista los campos importantes vacíos, con botón para ir
+  const checkConfig = useCallback(async (): Promise<Msg> => {
+    const data = await client.fetch(CONFIG_CHECK_QUERY, {}, { perspective: 'published' })
+    const issues = findConfigIssues(data)
+    if (!issues.length) {
+      return { role: 'assistant', text: 'Revisé la configuración principal (WhatsApp, datos generales, encabezado, pie de página, inicio, carritos y asesor IA) y no encontré campos importantes vacíos.', steps: [], links: [], ai: true }
+    }
+    const important = issues.filter((i) => i.level === 'importante').length
+    const links = Array.from(new Set(issues.map((i) => i.entryId)))
+      .map((id) => getAdminEntry(id))
+      .filter((e): e is AdminEntry => Boolean(e))
+      .map(toLink)
+    return {
+      role: 'assistant',
+      text: `Revisé lo publicado y encontré ${issues.length} cosa(s) por revisar (${important} importante(s)):`,
+      steps: issues.map((i) => `${i.level === 'importante' ? '⚠️ Importante' : '💡 Sugerido'} · ${i.text}`),
+      links,
+      ai: true,
+    }
+  }, [client])
+
   const ask = useCallback(
     async (raw: string) => {
       const question = raw.trim()
@@ -100,6 +123,16 @@ export function AdminHelpChat() {
       setInput('')
       setLoading(true)
       let reply: Msg
+      if (isConfigCheckQuestion(question)) {
+        try {
+          reply = await checkConfig()
+        } catch {
+          reply = { role: 'assistant', text: 'No pude leer la configuración en este momento. Intenta de nuevo en un rato.', steps: [], links: [], ai: true }
+        }
+        setMessages((prev) => [...prev, reply])
+        setLoading(false)
+        return
+      }
       try {
         const body = JSON.stringify({ question, history })
         if (!keyRef.current) keyRef.current = await readKey()
@@ -125,7 +158,7 @@ export function AdminHelpChat() {
       setMessages((prev) => [...prev, reply])
       setLoading(false)
     },
-    [loading, messages, readKey]
+    [loading, messages, readKey, checkConfig]
   )
 
   // Abrir desde la Guía ("Preguntarle al chat de ayuda"), con o sin pregunta
