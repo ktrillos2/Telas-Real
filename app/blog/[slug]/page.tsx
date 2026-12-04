@@ -10,6 +10,7 @@ import { Metadata } from 'next'
 import { Download, PlayCircle } from "lucide-react"
 import { notFound } from "next/navigation"
 import { absoluteUrl, breadcrumbJsonLd, SITE_URL } from "@/lib/seo"
+import { isOutOfStock } from "@/lib/home-picks"
 
 export const revalidate = 3600 // Revalidate every hour
 
@@ -71,7 +72,9 @@ function groupProductReferences(blocks: any[]) {
 
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i];
-    
+    // Una tela agotada no se recomienda: se quita antes de armar el carrusel (sin dejar huecos)
+    if (block?._type === 'productReference' && (!block.product || isOutOfStock(block.product))) continue;
+
     if (block._type === 'productReference') {
       currentGroup.push(block);
     } else {

@@ -3,7 +3,6 @@ import Link from 'next/link'
 import { urlFor } from '@/sanity/lib/image'
 import { ArrowRight, ShoppingBag, Eye } from 'lucide-react'
 import { productPublicPath } from "@/lib/product-url"
-import { stegaClean } from "next-sanity"
 
 interface ProductProps {
     title: string
@@ -12,8 +11,6 @@ interface ProductProps {
     salePrice?: number
     compareAtPrice?: number
     mainImage: any
-    stockStatus?: string
-    stock_status?: string
 }
 
 interface ProductCardRefProps {
@@ -23,8 +20,6 @@ interface ProductCardRefProps {
 
 export function ProductCardRef({ value, variant = 'default' }: ProductCardRefProps) {
     if (!value?.title || !value?.slug?.current) return null
-    // Una tela agotada no se recomienda
-    if ([value.stockStatus, value.stock_status].some((s) => String(stegaClean(s) || '').toLowerCase() === 'outofstock')) return null
 
     const imageUrl = value.mainImage ? urlFor(value.mainImage).url() : '/placeholder.svg'
     const displayPrice = value.salePrice || value.price || 0

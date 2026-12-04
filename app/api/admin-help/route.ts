@@ -33,39 +33,49 @@ const toLink = (e: AdminEntry): HelpLink => ({ id: e.id, title: e.title, path: e
 // Quien tiene sesión en el admin (con cookie o con token) puede leer el documento privado
 // "secrets.adminHelp" y manda su clave en cada pregunta. Sin sesión no se puede leer.
 // El servidor crea la clave y la cambia cada día: quien pierde el acceso al admin no puede leer
-// la nueva. Cada servidor la recuerda 1 minuto; si Sanity falla, espera 30 s para reintentar.
+// la nueva. Cada servidor la recuerda 1 minuto y la vuelve a leer si no coincide (máx. cada 10 s),
+// por si otro servidor la cambió. Las preguntas que llegan juntas comparten una sola lectura y, si
+// Sanity falla, se espera 30 s: así nadie puede gastar consultas a Sanity mandando muchas peticiones.
 const sanity = process.env.SANITY_API_TOKEN
   ? createClient({ projectId, dataset, apiVersion, useCdn: false, token: process.env.SANITY_API_TOKEN, perspective: "raw" })
   : null
 const KEY_MAX_AGE = 24 * 60 * 60_000
-let keyCache: { key: string; until: number } | null = null
+let keyCache: { key: string; until: number; at: number } | null = null
 let keyRetryAt = 0
+let keyLoading: Promise<string> | null = null
 
 type KeyDoc = { _rev: string; key?: string; rotatedAt?: string } | null
 
-async function helpKey(): Promise<string | null> {
-  if (keyCache && keyCache.until > Date.now()) return keyCache.key
+async function helpKey(refresh = false): Promise<string | null> {
+  if (!refresh && keyCache && keyCache.until > Date.now()) return keyCache.key
   if (!sanity || keyRetryAt > Date.now()) return null
+  keyLoading ??= loadKey(sanity).finally(() => {
+    keyLoading = null
+  })
+  return keyLoading
+}
+
+async function loadKey(db: NonNullable<typeof sanity>): Promise<string> {
   try {
-    const read = () => sanity.fetch<KeyDoc>(`*[_id == $id][0]{ _rev, key, rotatedAt }`, { id: ADMIN_HELP_KEY_ID })
+    const read = () => db.fetch<KeyDoc>(`*[_id == $id][0]{ _rev, key, rotatedAt }`, { id: ADMIN_HELP_KEY_ID })
     let doc = await read()
     if (!doc?.key || !(Date.now() - Date.parse(doc.rotatedAt || "") < KEY_MAX_AGE)) {
       const fresh = { key: randomBytes(24).toString("hex"), rotatedAt: new Date().toISOString() }
       if (doc) {
         // Si otro servidor la cambió al mismo tiempo, este cambio falla y se usa la suya
-        await sanity
+        await db
           .patch(ADMIN_HELP_KEY_ID)
           .ifRevisionId(doc._rev)
           .set(fresh)
           .commit()
           .catch((error) => console.warn("Ayuda del admin: no se cambió la clave:", (error as Error)?.message))
       } else {
-        await sanity.createIfNotExists({ _id: ADMIN_HELP_KEY_ID, _type: "adminHelpKey", ...fresh })
+        await db.createIfNotExists({ _id: ADMIN_HELP_KEY_ID, _type: "adminHelpKey", ...fresh })
       }
       doc = await read()
     }
     if (!doc?.key) throw new Error("el documento no tiene clave")
-    keyCache = { key: doc.key, until: Date.now() + 60_000 }
+    keyCache = { key: doc.key, until: Date.now() + 60_000, at: Date.now() }
     return doc.key
   } catch (error) {
     keyRetryAt = Date.now() + 30_000
@@ -188,7 +198,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "La ayuda con IA no está disponible ahora." }, { status: 503 })
   }
   const key = (req.headers.get(ADMIN_HELP_KEY_HEADER) || "").trim()
-  if (!key || !sameKey(key, expected)) {
+  let valid = Boolean(key) && sameKey(key, expected)
+  if (!valid && key && keyCache && Date.now() - keyCache.at > 10_000) {
+    // Otro servidor pudo cambiar la clave hace poco: se lee de nuevo antes de rechazar
+    const latest = await helpKey(true).catch(() => null)
+    valid = latest ? sameKey(key, latest) : false
+  }
+  if (!valid) {
     return NextResponse.json({ error: "Inicia sesión en el admin para usar la ayuda con IA." }, { status: 401 })
   }
   // El límite cuenta solo las preguntas con sesión: así nadie sin clave puede agotárselo a otro
