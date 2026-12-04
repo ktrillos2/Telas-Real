@@ -31,8 +31,8 @@ export function MobileNav({ config, usages, tones, offers, sublimatedProducts }:
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const { data: session } = useSession()
 
-  // En el proceso de checkout no se muestra el menú inferior general
-  if (pathname === '/checkout' || pathname?.startsWith('/checkout')) {
+  // En el proceso de checkout y dentro del admin (/admin) no se muestra el menú inferior general
+  if (pathname === '/checkout' || pathname?.startsWith('/checkout') || pathname?.startsWith('/admin')) {
     return null
   }
 

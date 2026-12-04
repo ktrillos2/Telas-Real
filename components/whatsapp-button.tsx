@@ -15,7 +15,8 @@ interface WhatsappButtonProps {
 export function WhatsappButton({ phoneNumber, message }: WhatsappButtonProps) {
   const pathname = usePathname()
 
-  if (pathname?.startsWith("/videos")) {
+  // En /videos y dentro del admin (/admin) no se muestra: allí tapaba el botón "Publish"
+  if (pathname?.startsWith("/videos") || pathname?.startsWith("/admin")) {
     return null
   }
 

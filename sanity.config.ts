@@ -22,17 +22,18 @@ import { AutoColorGroups } from './sanity/components/AutoColorGroups'
 import { DEFAULT_EVENT_TERMS } from './lib/event-terms-default'
 import { SmsSender } from './sanity/components/SmsSender'
 import WholesaleManagerWrapper from './sanity/components/WholesaleManager'
-import { ChartBar, Star, Edit, Calculator, MessageSquare, Users, Layers, Scale } from 'lucide-react'
+import { ChartBar, Star, Edit, Calculator, MessageSquare, Building2, Layers, Scale, Images } from 'lucide-react'
 import { VolumePricingTool } from './sanity/components/VolumePricingTool'
 import { DuplicateForDateAction } from './sanity/components/DuplicateForDateAction'
 import { COMMERCIAL_DATES, nextSeasonDates } from './lib/commercial-dates'
+import { AdminLayout } from './sanity/components/AdminHelpChat'
 
 // Documentos únicos del admin (los .documentId(...) de sanity/structure.ts)
 const SINGLETON_IDS = new Set([
   'abandonedCartSettings', 'aiAdvisorSettings', 'benefitEvent', 'calculadoraSettings', 'conocenos-page', 'empresasPage', 'eventConfig',
   'fabricSettings', 'footer', 'globalSettings', 'header', 'homeBanners', 'homeConocenos', 'homeServices', 'homeStore',
   'personalizadoCTA', 'personalizadoFeatures', 'personalizadoHero', 'personalizadoInfo', 'personalizadoRequirements',
-  'popupConfig', 'storeSettings', 'volumePricingSettings', 'whatsappMessages', 'whatsappSettings',
+  'popupConfig', 'storeSettings', 'volumePricingSettings', 'whatsappMessages', 'whatsappSettings', 'wholesaleDriveSettings',
 ])
 
 export default defineConfig({
@@ -115,62 +116,33 @@ export default defineConfig({
       return prev
     }
   },
-  tools: [
-    {
-      name: 'dashboard',
-      title: 'Dashboard',
-      icon: ChartBar,
-      component: SalesDashboard,
+  // Chat de ayuda flotante (abajo a la izquierda): dónde está cada cosa y botones para ir
+  studio: {
+    components: {
+      layout: AdminLayout,
     },
-    {
-      name: 'reviews-sync',
-      title: 'Reseñas',
-      icon: Star,
-      component: ReviewsSyncTool,
-    },
-    {
-      name: 'bulk-edit',
-      title: 'Edición Masiva',
-      icon: Edit,
-      component: BulkEditProducts,
-    },
-    {
-      name: 'precios-volumen',
-      title: 'Precios por volumen',
-      icon: Scale,
-      component: VolumePricingTool,
-    },
-    {
-      name: 'agrupar-colores',
-      title: 'Agrupar Colores',
-      icon: Layers,
-      component: AutoColorGroups,
-    },
-    {
-      name: 'calculadora-report',
-      title: 'Reporte Calculadora',
-      icon: Calculator,
-      component: CalculadoraReport,
-    },
-    {
-      name: 'bulk-edit-sublimados',
-      title: 'Diseños Sublimados',
-      icon: Edit,
-      component: BulkEditSublimados,
-    },
-    {
-      name: 'sms-sender',
-      title: 'Enviar SMS',
-      icon: MessageSquare,
-      component: SmsSender,
-    },
-    {
-      name: 'wholesale-manager',
-      title: 'Gestión Mayoristas',
-      icon: Users,
-      component: WholesaleManagerWrapper,
-    }
-  ],
+  },
+  // Barra de arriba: primero el menú (Contenido), luego las herramientas por tema y al final las técnicas.
+  // Los "name" no cambian: son las direcciones (/admin/dashboard, /admin/bulk-edit…).
+  tools: (prev) => {
+    const plugin = (name: string, title: string) => prev.filter((t) => t.name === name).map((t) => ({ ...t, title }))
+    return [
+      ...plugin('structure', 'Contenido'),
+      { name: 'dashboard', title: 'Panel de ventas', icon: ChartBar, component: SalesDashboard },
+      { name: 'bulk-edit', title: 'Edición masiva', icon: Edit, component: BulkEditProducts },
+      { name: 'bulk-edit-sublimados', title: 'Diseños sublimados', icon: Images, component: BulkEditSublimados },
+      { name: 'precios-volumen', title: 'Precios por volumen', icon: Scale, component: VolumePricingTool },
+      { name: 'agrupar-colores', title: 'Agrupar colores', icon: Layers, component: AutoColorGroups },
+      { name: 'reviews-sync', title: 'Reseñas Google', icon: Star, component: ReviewsSyncTool },
+      { name: 'sms-sender', title: 'Enviar SMS', icon: MessageSquare, component: SmsSender },
+      { name: 'wholesale-manager', title: 'Mayoristas CRM', icon: Building2, component: WholesaleManagerWrapper },
+      { name: 'calculadora-report', title: 'Reporte calculadora', icon: Calculator, component: CalculadoraReport },
+      ...plugin('presentation', 'Vista previa blog'),
+      ...plugin('vision', 'Consultas GROQ'),
+      // Cualquier otra herramienta que agregue un plugin, al final
+      ...prev.filter((t) => !['structure', 'presentation', 'vision'].includes(t.name)),
+    ]
+  },
   plugins: [
     structureTool({structure}),
     // Vision is for querying with GROQ from inside the Studio

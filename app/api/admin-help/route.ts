@@ -1,0 +1,197 @@
+import { NextRequest, NextResponse } from "next/server"
+import { createHash } from "crypto"
+import { ADMIN_MAP, getAdminEntry, searchAdminMap, sectionTitle, type AdminEntry } from "@/lib/admin-map"
+import { projectId } from "@/sanity/env"
+
+/**
+ * Chat de ayuda del admin (botón redondo abajo a la izquierda en /admin).
+ * Dice dónde está cada opción y el paso a paso, con botones para ir.
+ * Solo responde a personas con sesión en el admin y NO guarda nada
+ * (no va a "Asesor de telas (IA) → Conversaciones").
+ */
+
+export const dynamic = "force-dynamic"
+
+const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+const MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-20b" // el mismo del asesor de telas
+
+type Turn = { role: "user" | "assistant"; text: string }
+type HelpLink = { id: string; title: string; path: string; route: string }
+
+const toLink = (e: AdminEntry): HelpLink => ({ id: e.id, title: e.title, path: e.path, route: e.route })
+
+// ── Sesión del admin: se valida el token de Sanity de quien pregunta (se recuerda 10 min) ──
+const verified = new Map<string, { userId: string; until: number }>()
+
+async function adminUserId(req: NextRequest): Promise<string | null> {
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim()
+  if (!token || token.length > 500) return null
+  const key = createHash("sha256").update(token).digest("hex")
+  const hit = verified.get(key)
+  if (hit && hit.until > Date.now()) return hit.userId
+  try {
+    const res = await fetch(`https://${projectId}.api.sanity.io/v2021-06-07/users/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(6000),
+    })
+    if (!res.ok) return null
+    const me = await res.json()
+    if (!me?.id) return null
+    if (verified.size > 500) verified.clear()
+    verified.set(key, { userId: String(me.id), until: Date.now() + 10 * 60_000 })
+    return String(me.id)
+  } catch {
+    return null
+  }
+}
+
+// ── Límite por persona para cuidar el consumo de Groq ──
+const hits = new Map<string, number[]>()
+function rateLimited(userId: string): boolean {
+  const now = Date.now()
+  const recent = (hits.get(userId) || []).filter((t) => now - t < 10 * 60_000)
+  recent.push(now)
+  hits.set(userId, recent)
+  if (hits.size > 1000) hits.clear()
+  return recent.length > 40
+}
+
+// ── Respuesta sin IA: lo más parecido del mapa ──
+function localAnswer(found: AdminEntry[]) {
+  const top = found[0]
+  if (!top) {
+    const guide = getAdminEntry("guia")!
+    return {
+      answer: "No encontré esa opción. Prueba con otras palabras (ej. «cupón», «banner», «etiqueta», «cinta de anuncios») o revisa la Guía del admin.",
+      steps: [] as string[],
+      links: [toLink(guide)],
+      ai: false,
+    }
+  }
+  return {
+    answer: `Está en: ${top.route}.`,
+    steps: [...top.steps, ...(top.tip ? [`Consejo: ${top.tip}`] : [])],
+    links: found.slice(0, 3).map(toLink),
+    ai: false,
+  }
+}
+
+const SYSTEM_PROMPT = `Eres la ayuda interna del panel administrativo (Sanity Studio en /admin) de la tienda de telas Telas Real.
+Tu único trabajo: decirle a alguien del equipo DÓNDE está cada opción del admin y CÓMO cambiarla, paso a paso.
+
+Reglas:
+- Usa solo el MAPA DEL ADMIN que te doy. Nunca inventes menús, pestañas, campos ni botones.
+- Escribe en español de Colombia, claro y corto, tuteando.
+- "answer": 1 o 2 frases: dónde está (la ruta del mapa) y qué se hace ahí.
+- "steps": de 2 a 6 pasos concretos. El primero dice cómo llegar (la ruta exacta del mapa). Usa los nombres de campos y pestañas tal cual, entre «».
+- Si el cambio se publica, el último paso es pulsar «Publish».
+- "links": de 1 a 3 ids del mapa a los que conviene ir, el más útil primero. Solo ids que existan en el mapa.
+- Si preguntan algo que el mapa no cubre o que no es del admin, dilo en "answer" sin inventar y pon en "links" lo más parecido o "guia".
+- No des datos de clientes, ventas ni pedidos: solo ubicación y pasos.
+- Si la pregunta sigue la conversación (ej. "¿y para quitarla?"), responde sobre el mismo tema.
+
+Responde SOLO con JSON: {"answer": "...", "steps": ["...", "..."], "links": ["id"]}`
+
+function describe(e: AdminEntry): string {
+  return [
+    `[${e.id}] ${e.title}`,
+    `  Sección: ${sectionTitle(e.section)} · Ruta: ${e.route}`,
+    `  Pasos: ${e.steps.map((s, i) => `${i + 1}) ${s}`).join(" ")}`,
+    e.tip ? `  Consejo: ${e.tip}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n")
+}
+
+async function askGroq(question: string, history: Turn[], candidates: AdminEntry[]) {
+  const apiKey = process.env.GROQ_API_KEY
+  if (!apiKey) throw new Error("GROQ_API_KEY no configurada")
+  const detailIds = new Set(candidates.map((c) => c.id))
+  const others = ADMIN_MAP.filter((e) => !detailIds.has(e.id))
+    .map((e) => `${e.id}: ${e.title}`)
+    .join("\n")
+  const conversation = history.length
+    ? `CONVERSACIÓN ANTERIOR:\n${history.map((h) => `${h.role === "user" ? "Usuario" : "Ayuda"}: ${h.text}`).join("\n")}\n\n`
+    : ""
+
+  const body: Record<string, unknown> = {
+    model: MODEL,
+    temperature: 0.2,
+    max_completion_tokens: 900,
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: SYSTEM_PROMPT },
+      {
+        role: "user",
+        content: `MAPA DEL ADMIN — opciones más relacionadas (con detalle):\n${candidates.map(describe).join("\n")}\n\nOTRAS OPCIONES DEL MAPA (id: título):\n${others}\n\n${conversation}PREGUNTA: ${question}`,
+      },
+    ],
+  }
+  if (MODEL.startsWith("openai/gpt-oss")) body.reasoning_effort = "low"
+
+  const res = await fetch(GROQ_URL, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15000),
+  })
+  if (!res.ok) throw new Error(`Groq ${res.status}`)
+  const data = await res.json()
+  const content: string = data?.choices?.[0]?.message?.content || ""
+  const json = content.match(/\{[\s\S]*\}/)?.[0]
+  if (!json) throw new Error("Respuesta sin JSON")
+  return JSON.parse(json)
+}
+
+export async function POST(req: NextRequest) {
+  const userId = await adminUserId(req)
+  if (!userId) {
+    return NextResponse.json({ error: "Inicia sesión en el admin para usar la ayuda con IA." }, { status: 401 })
+  }
+  if (rateLimited(userId)) {
+    return NextResponse.json({ error: "Muchas preguntas seguidas. Espera unos minutos." }, { status: 429 })
+  }
+
+  let question = ""
+  let history: Turn[] = []
+  try {
+    const body = await req.json()
+    question = String(body?.question || "").trim().slice(0, 400)
+    history = (Array.isArray(body?.history) ? body.history : [])
+      .slice(-6)
+      .map((h: any): Turn => ({ role: h?.role === "assistant" ? "assistant" : "user", text: String(h?.text || "").slice(0, 600) }))
+      .filter((h: Turn) => h.text)
+  } catch {
+    return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 })
+  }
+  if (question.length < 2) {
+    return NextResponse.json({ error: "Escribe tu pregunta." }, { status: 400 })
+  }
+
+  // Opciones del mapa más parecidas (con la pregunta anterior si la nueva es corta, ej. "¿y para quitarla?")
+  const found = searchAdminMap(question, 8).map((r) => r.entry)
+  if (found.length < 4) {
+    const prev = history.filter((h) => h.role === "user").slice(-1)[0]?.text || ""
+    for (const r of prev ? searchAdminMap(`${prev} ${question}`, 8) : []) {
+      if (!found.some((e) => e.id === r.entry.id)) found.push(r.entry)
+    }
+  }
+
+  try {
+    const out = await askGroq(question, history, found.slice(0, 8))
+    const answer = String(out?.answer || "").trim().slice(0, 700)
+    const steps = (Array.isArray(out?.steps) ? out.steps : [])
+      .map((s: unknown) => String(s || "").trim().slice(0, 400))
+      .filter(Boolean)
+      .slice(0, 8)
+    const ids: string[] = Array.from(new Set<string>((Array.isArray(out?.links) ? out.links : []).map((x: unknown) => String(x))))
+    let links = ids.map((id) => getAdminEntry(id)).filter((e): e is AdminEntry => Boolean(e)).slice(0, 3).map(toLink)
+    if (!links.length && found[0]) links = [toLink(found[0])]
+    if (!answer) return NextResponse.json(localAnswer(found))
+    return NextResponse.json({ answer, steps, links, ai: true })
+  } catch (error) {
+    console.error("Ayuda del admin: sin IA, se responde con el mapa:", (error as Error)?.message)
+    return NextResponse.json(localAnswer(found))
+  }
+}

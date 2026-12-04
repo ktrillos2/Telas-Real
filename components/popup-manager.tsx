@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { usePathname } from "next/navigation"
 import { motion, AnimatePresence } from "framer-motion"
 import { X, Flame, Eye, ArrowRight, Tag, Sparkles, Gift } from "lucide-react"
 import Image from "next/image"
@@ -130,6 +131,7 @@ export function PopupManager({
   fallbackLowStockProducts = [],
   fallbackOfferProducts = [],
 }: PopupManagerProps) {
+  const pathname = usePathname()
   const [isVisible, setIsVisible] = useState(false)
   const [showPromoBadge, setShowPromoBadge] = useState(false)
 
@@ -196,8 +198,8 @@ export function PopupManager({
     }
   }
 
-  // Si no hay popup activo o es "none", no renderizar nada
-  if (!config || activeType === "none") {
+  // Si no hay popup activo o es "none", no renderizar nada (tampoco dentro del admin)
+  if (!config || activeType === "none" || pathname?.startsWith("/admin")) {
     return null
   }
 

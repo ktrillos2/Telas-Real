@@ -1,5 +1,14 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-04 — Admin reorganizado, Guía y chat de ayuda
+- Menú «Contenido» agrupado por tema: Guía, Ventas y pedidos, Telas y productos, Diseños sublimados, Promociones/cupones/temporadas, Páginas de la web, Encabezado/menú/pie de página, Atención al cliente y reseñas, WhatsApp, Asesor de telas (IA), Mayoristas (ERP) y Configuración general. Cada opción tiene id fijo (direcciones estables) y se conservan filtros, órdenes, plantillas y documentos únicos.
+- Herramientas de la barra de arriba (vistas personalizadas) con nombres claros y en orden de uso: Panel de ventas, Edición masiva, Diseños sublimados, Precios por volumen, Agrupar colores, Reseñas Google, Enviar SMS, Mayoristas CRM, Reporte calculadora, Vista previa blog y Consultas GROQ. Cada una tiene además un acceso «Herramienta · …» dentro de su sección del menú.
+- Nueva «Guía: ¿dónde está cada cosa?» (primera opción del menú): buscador, paso a paso numerado y botón «Ir» para 91 tareas del admin (`lib/admin-map.ts`).
+- Chat flotante de ayuda (botón redondo abajo a la izquierda en /admin): dice dónde está cada cosa, con pasos y botones para ir. Usa IA (Groq) solo con sesión del admin (`/api/admin-help`, máx. 40 preguntas cada 10 min por persona); si la IA no responde, contesta con la guía. No guarda nada (no va a «Conversaciones» del asesor de telas).
+- Nuevo acceso en Mayoristas: «Conexión con Google Drive» (antes no estaba en el menú).
+- El botón de WhatsApp, la barra inferior del celular y los popups de la web ya no aparecen dentro de /admin.
+- `sanity/check-admin-map.ts` verifica que cada dirección de la guía exista en el menú y en la barra de arriba.
+
 ## 2026-12-03 — Diseños: 6 a la vista con flechas; calculadora desplegable
 - Selector de diseños (celular y escritorio): 6 diseños visibles (2 filas de 3) y el resto se desliza de lado a lado, con flechas ‹ ›. "Subir mi propio diseño (PDF)" pasa a ser un botón encima de la galería.
 - "Calculadora de equivalencia" ahora es desplegable (cerrada por defecto).
