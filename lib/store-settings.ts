@@ -24,6 +24,8 @@ export interface StoreSettings {
   showCommercialCollections: boolean
   showWhatsappCheckout: boolean
   showAddedBubble: boolean
+  /** Telas sublimadas: botón «Subir mi propio diseño (PDF)» */
+  allowCustomDesignUpload: boolean
   /** Texto SEO visible al final del inicio */
   homeSeoEnabled: boolean
   homeSeoTitle: string
@@ -57,6 +59,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   showCommercialCollections: false,
   showWhatsappCheckout: true,
   showAddedBubble: true,
+  allowCustomDesignUpload: true,
   homeSeoEnabled: true,
   homeSeoTitle: "Telas por metro y por rollo en Colombia",
   homeSeoText: [
@@ -77,7 +80,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
 }
 
 export const STORE_SETTINGS_QUERY = `*[_id == "storeSettings"][0]{
-  codMin, codMax, aiEnabled, aiWelcome, aiSuggestions, showCommercialCollections, showWhatsappCheckout, showAddedBubble,
+  codMin, codMax, aiEnabled, aiWelcome, aiSuggestions, showCommercialCollections, showWhatsappCheckout, showAddedBubble, allowCustomDesignUpload,
   homeSeoEnabled, homeSeoTitle, homeSeoText, "homeSeoLinks": homeSeoLinks[]{ label, url },
   "interestLinks": interestLinks[]{ label, url, highlight, "children": children[]{ label, url } },
   "aboutLinks": aboutLinks[]{ label, url, highlight, "children": children[]{ label, url } }
@@ -107,6 +110,7 @@ export function mergeStoreSettings(doc: any): StoreSettings {
     showCommercialCollections: b(doc.showCommercialCollections, d.showCommercialCollections),
     showWhatsappCheckout: b(doc.showWhatsappCheckout, d.showWhatsappCheckout),
     showAddedBubble: b(doc.showAddedBubble, d.showAddedBubble),
+    allowCustomDesignUpload: b(doc.allowCustomDesignUpload, d.allowCustomDesignUpload),
     homeSeoEnabled: b(doc.homeSeoEnabled, d.homeSeoEnabled),
     homeSeoTitle: (typeof doc.homeSeoTitle === "string" && doc.homeSeoTitle.trim()) || d.homeSeoTitle,
     homeSeoText: (typeof doc.homeSeoText === "string" && doc.homeSeoText.trim()) || d.homeSeoText,

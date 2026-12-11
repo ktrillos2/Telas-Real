@@ -15,6 +15,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import { toast } from "sonner"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog"
 import { uploadPdfDesign, formatFileSize, type UploadProgress } from "@/lib/upload-utils"
+import { useStoreSettings } from "@/components/store-settings-provider"
 
 interface DesignSelectorProps {
   onDesignSelect: (category: string, design: string, isCustom: boolean, fileName?: string) => void
@@ -24,6 +25,8 @@ interface DesignSelectorProps {
 }
 
 export function DesignSelector({ onDesignSelect, category, initialDesignId }: DesignSelectorProps) {
+  // Admin → Ajustes de la tienda → «Telas sublimadas: permitir subir diseño propio (PDF)»
+  const allowUpload = useStoreSettings().allowCustomDesignUpload
   const [designs, setDesigns] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
@@ -263,7 +266,7 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
         <div>
           <h3 className="text-xl font-medium">Selecciona tu Diseño</h3>
-          <p className="text-sm text-muted-foreground">Elige de nuestra galería o sube tu propia imagen</p>
+          <p className="text-sm text-muted-foreground">{allowUpload ? "Elige de nuestra galería o sube tu propia imagen" : "Elige un diseño de nuestra galería"}</p>
         </div>
 
         {/* Search */}
@@ -319,6 +322,7 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
       </AnimatePresence>
 
         {/* Upload Button Card (Triggers Modal) */}
+        {allowUpload && (
         <Dialog 
           open={isUploadModalOpen} 
           onOpenChange={(open) => {
@@ -497,6 +501,7 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
             </div>
           </DialogContent>
         </Dialog>
+        )}
 
       {/* 6 diseños a la vista (2 filas de 3); el resto se desliza de lado a lado */}
       <div className="flex items-center justify-between gap-2">

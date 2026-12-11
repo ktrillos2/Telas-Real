@@ -66,6 +66,14 @@ export const storeSettings = defineType({
       description: 'Ej. "Telas para Navidad". Las colecciones se editan en Promociones y Eventos → Colecciones Comerciales.',
     }),
     defineField({ name: 'showWhatsappCheckout', title: 'Botón "Comprar por WhatsApp" en el carrito', type: 'boolean', group: 'web', initialValue: true }),
+    defineField({
+      name: 'allowCustomDesignUpload',
+      title: 'Telas sublimadas: permitir subir diseño propio (PDF)',
+      description: 'Apágalo para que en la ficha de las telas sublimadas solo se puedan elegir diseños de la galería (se oculta el botón «Subir mi propio diseño»).',
+      type: 'boolean',
+      group: 'web',
+      initialValue: true,
+    }),
     defineField({ name: 'showAddedBubble', title: 'Globito "¡Agregado al carrito!"', type: 'boolean', group: 'web', initialValue: true }),
     defineField({ name: 'homeSeoEnabled', title: 'Mostrar el texto SEO al final del inicio', type: 'boolean', group: 'seo', initialValue: true }),
     defineField({

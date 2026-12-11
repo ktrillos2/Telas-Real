@@ -580,6 +580,20 @@ export const ADMIN_MAP: AdminEntry[] = [
     steps: ["Abre la pestaña «Secciones y botones».", "Enciende o apaga «Mostrar colecciones comerciales en el inicio».", PUBLISH],
   },
   {
+    id: "subir-diseno-propio",
+    section: "disenos",
+    title: "Permitir o quitar «Subir mi propio diseño (PDF)» en las telas sublimadas",
+    path: "structure/configuracion;ajustes-tienda",
+    route: `${C} Configuración general → Ajustes de la tienda → pestaña «Secciones y botones»`,
+    keywords: ["subir diseño", "diseño propio", "diseño personalizado", "subir pdf", "desactivar subir", "quitar subir diseño", "personalizado"],
+    steps: [
+      "Abre la pestaña «Secciones y botones».",
+      "Apaga (o enciende) «Telas sublimadas: permitir subir diseño propio (PDF)».",
+      PUBLISH,
+      "En unos minutos la ficha de las telas sublimadas solo deja elegir diseños de la galería.",
+    ],
+  },
+  {
     id: "cupones",
     section: "promociones",
     title: "Crear un cupón de descuento",

@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-11 — Opción para quitar «Subir mi propio diseño» en las telas sublimadas
+- Nuevo interruptor en Configuración general → Ajustes de la tienda → «Secciones y botones»: «Telas sublimadas: permitir subir diseño propio (PDF)». Apagado, la ficha de las telas sublimadas oculta el botón y solo deja elegir diseños de la galería (`components/design-selector.tsx`). Por defecto sigue encendido.
+- Nueva tarea en la Guía y en el chat de ayuda: «Permitir o quitar Subir mi propio diseño».
+
 ## 2026-12-04 — Chat de ayuda: «¿Falta configurar algo?»
 - El chat de ayuda del admin (ahora abajo en el centro) revisa la configuración publicada cuando preguntan si falta configurar algo (o por campos vacíos) y lista lo pendiente, «Importante» primero, con botón «Ir» a cada pantalla (`lib/admin-checks.ts`).
 - Revisa: números y mensaje de WhatsApp, correos y hora de corte (Datos generales), logo, menú y contador vencido del encabezado, contacto y redes del pie, banners activos, telas del inicio, texto SEO del inicio, carritos abandonados e instrucciones del asesor IA. No cambia nada.
