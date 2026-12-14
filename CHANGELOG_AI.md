@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-14 — Ficha de telas sublimadas: diseños más pequeños y sin barra
+- «Selecciona tu Diseño» (`components/design-selector.tsx`): diseños más pequeños (2 filas de 4 en computador, de 3 en celular), sin la barra de desplazamiento horizontal; se mueven con las flechas (o deslizando en el celular). La paginación de abajo (Anterior / Siguiente) sigue igual.
+
 ## 2026-12-11 — Opción para quitar «Subir mi propio diseño» en las telas sublimadas
 - Nuevo interruptor en Configuración general → Ajustes de la tienda → «Secciones y botones»: «Telas sublimadas: permitir subir diseño propio (PDF)». Apagado, la ficha de las telas sublimadas oculta el botón y solo deja elegir diseños de la galería (`components/design-selector.tsx`). Por defecto sigue encendido.
 - Nueva tarea en la Guía y en el chat de ayuda: «Permitir o quitar Subir mi propio diseño».

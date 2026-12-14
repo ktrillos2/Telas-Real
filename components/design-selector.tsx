@@ -503,9 +503,10 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
         </Dialog>
         )}
 
-      {/* 6 diseños a la vista (2 filas de 3); el resto se desliza de lado a lado */}
+      {/* Diseños más pequeños: 2 filas de 3 en celular y de 4 en pantallas más anchas; sin barra de desplazamiento,
+          se mueven con las flechas (o deslizando en el celular). La paginación de abajo se mantiene. */}
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">Desliza para ver más diseños →</p>
+        <p className="text-xs text-muted-foreground">Usa las flechas para ver más diseños</p>
         <div className="flex gap-1.5">
           <button type="button" aria-label="Diseños anteriores" onClick={() => scrollDesigns(-1)} className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/50 cursor-pointer">
             <ChevronLeft className="h-4 w-4" />
@@ -517,11 +518,11 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
       </div>
       <div
         ref={scrollerRef}
-        className="grid grid-flow-col grid-rows-2 auto-cols-[calc((100%-1.25rem)/3)] gap-2.5 overflow-x-auto overscroll-x-contain snap-x snap-mandatory scroll-smooth pb-2 [scrollbar-width:thin]"
+        className="grid grid-flow-col grid-rows-2 auto-cols-[calc((100%-1rem)/3)] sm:auto-cols-[calc((100%-1.5rem)/4)] gap-2 overflow-x-auto overscroll-x-contain snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {/* Loading State */}
         {loading ? (
-          Array.from({ length: 6 }).map((_, i) => (
+          Array.from({ length: 8 }).map((_, i) => (
             <div key={i} className="snap-start aspect-square bg-muted animate-pulse rounded-xl" />
           ))
         ) : (
