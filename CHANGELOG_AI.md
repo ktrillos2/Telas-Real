@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-16 — Cada tela sublimada muestra solo los diseños de su categoría
+- «Selecciona tu Diseño» (`components/design-selector.tsx`) compara la categoría exacta (sin importar mayúsculas). Se quitó el respaldo por palabras: con él, «BRUSH SUBLIMADO» (Premium) también mostraba los 54 diseños de «BRUSH STANDARD SUBLIMADO». Ahora el Premium muestra sus 355 y el Standard sus 54. Las demás telas sublimadas no cambian.
+
 ## 2026-12-16 — Colecciones de temporada: ya se pueden abrir y editar
 - En «Colecciones de temporada» (lista ordenable) una colección sin puesto (`orderRank`) salía gris y no se podía abrir, con el aviso «1/1 documentos no tienen orden». Le pasaba a «Telas para Navidad», que la web creó sola sin ese campo.
 - La web le pone puesto a las colecciones que no lo tienen (`lib/commercial-collections.ts`), y toda colección nueva ya lo trae: la creada por la web, las de «+ → Nueva: Halloween / Madres…» y las de «Duplicar para otra fecha».

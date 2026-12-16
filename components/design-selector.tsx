@@ -66,7 +66,7 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
         
         const query = groq`{
           "items": *[_type == "imagenSublimada" && isActive != false && (
-            !defined($category) || $category == "TODOS" || $category == "todos" || lower(category) == lower($category) || category match $categoryTerms
+            !defined($category) || $category == "TODOS" || $category == "todos" || lower(category) == lower($category)
           ) ${searchFilter}] | order(_createdAt desc) [${start}...${end}] {
             _id,
             name,
@@ -78,16 +78,15 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
             ${ACTIVE_BADGE_PROJECTION}
           },
           "total": count(*[_type == "imagenSublimada" && isActive != false && (
-             !defined($category) || $category == "TODOS" || $category == "todos" || lower(category) == lower($category) || category match $categoryTerms
+             !defined($category) || $category == "TODOS" || $category == "todos" || lower(category) == lower($category)
           ) ${searchFilter}])
         }`
 
-        // En GROQ "match" el * es comodín: "RIB 2*2 SUBLIMADO" no coincidía con nada.
-        // Se compara exacto (sin mayúsculas) y, como respaldo, por palabras sin asteriscos.
+        // Cada tela muestra solo los diseños de SU categoría (comparación exacta, sin mayúsculas).
+        // Antes había un respaldo por palabras y «BRUSH SUBLIMADO» traía también los de «BRUSH STANDARD SUBLIMADO».
         const data = await client.fetch(query, {
           search: searchTerm.replace(/\*/g, " "),
           category: category || null,
-          categoryTerms: (category || "").replace(/\*/g, " "),
         })
         setDesigns(data.items)
         setTotalDesigns(data.total)
