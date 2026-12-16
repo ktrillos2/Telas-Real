@@ -27,6 +27,7 @@ import { VolumePricingTool } from './sanity/components/VolumePricingTool'
 import { DuplicateForDateAction } from './sanity/components/DuplicateForDateAction'
 import { COMMERCIAL_DATES, nextSeasonDates } from './lib/commercial-dates'
 import { AdminLayout } from './sanity/components/AdminHelpChat'
+import { newCollectionRank } from './sanity/schemaTypes/commercialCollection'
 
 // Documentos únicos del admin (los .documentId(...) de sanity/structure.ts)
 const SINGLETON_IDS = new Set([
@@ -67,7 +68,8 @@ export default defineConfig({
         id: `commercialCollection-${d.id}`,
         title: `Colección de ${d.name}`,
         schemaType: 'commercialCollection',
-        value: () => ({
+        value: async (_params: any, context: any) => ({
+          orderRank: await newCollectionRank(context.getClient),
           title: d.title,
           highlight: d.highlight,
           subtitle: d.subtitle,

@@ -323,6 +323,24 @@ let seedAttempted = false
 
 const ref = (id: string) => ({ _type: "reference", _ref: id, _weak: true })
 
+// En el admin, «Colecciones de temporada» es una lista ordenable: una colección sin «orderRank»
+// sale gris y no se puede abrir. Se le asigna un puesto al final (también a su borrador).
+async function fixMissingOrderRank(writer: typeof client) {
+  const missing = await writer.fetch<{ _id: string }[]>(
+    groq`*[_type == "commercialCollection" && !defined(orderRank)] | order(coalesce(homeOrder, 999) asc, _createdAt asc){ _id }`
+  )
+  if (!missing?.length) return
+  const tx = writer.transaction()
+  const bare = (id: string) => id.replace(/^drafts\./, "")
+  const order = Array.from(new Set(missing.map((d) => bare(d._id))))
+  for (const d of missing) {
+    // Rangos altos ("0|y…") para quedar después de las que ya tienen puesto
+    const n = order.indexOf(bare(d._id))
+    tx.patch(d._id, (p) => p.setIfMissing({ orderRank: `0|y${String(n).padStart(5, "0")}:` }))
+  }
+  await tx.commit().catch((e: any) => console.error("[colecciones] No se pudo asignar el orden:", e))
+}
+
 async function ensureDefaultCollections(): Promise<boolean> {
   if (seedAttempted) return false
   seedAttempted = true
@@ -337,6 +355,7 @@ async function ensureDefaultCollections(): Promise<boolean> {
       oldHalloween.forEach((id) => tx.delete(id))
       await tx.commit().catch((e: any) => console.error("[colecciones] No se pudo borrar Halloween:", e))
     }
+    await fixMissingOrderRank(writer)
     const existing = await writer.fetch<number>(groq`count(*[_type == "commercialCollection"])`)
     if (existing > 0) return false
 
@@ -370,6 +389,7 @@ async function ensureDefaultCollections(): Promise<boolean> {
       .createIfNotExists({
         _id: SEED_NAVIDAD_ID,
         _type: "commercialCollection",
+        orderRank: "0|100000:",
         title: "Telas para Navidad",
         highlight: "Navidad",
         subtitle: "Diseños y colores perfectos para pijamas, decoración, manteles y regalos",

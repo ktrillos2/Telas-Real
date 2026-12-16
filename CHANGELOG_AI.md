@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-16 — Colecciones de temporada: ya se pueden abrir y editar
+- En «Colecciones de temporada» (lista ordenable) una colección sin puesto (`orderRank`) salía gris y no se podía abrir, con el aviso «1/1 documentos no tienen orden». Le pasaba a «Telas para Navidad», que la web creó sola sin ese campo.
+- La web le pone puesto a las colecciones que no lo tienen (`lib/commercial-collections.ts`), y toda colección nueva ya lo trae: la creada por la web, las de «+ → Nueva: Halloween / Madres…» y las de «Duplicar para otra fecha».
+
 ## 2026-12-14 — Ficha de telas sublimadas: diseños más pequeños y sin barra
 - «Selecciona tu Diseño» (`components/design-selector.tsx`): diseños más pequeños (2 filas de 4 en computador, de 3 en celular), sin la barra de desplazamiento horizontal; se mueven con las flechas (o deslizando en el celular). La paginación de abajo (Anterior / Siguiente) sigue igual.
 

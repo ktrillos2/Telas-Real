@@ -4,6 +4,12 @@ import { orderRankField, orderRankOrdering } from '@sanity/orderable-document-li
 import { colorField } from './styleFields'
 import { DESIGN_TAG_OPTIONS, THEME_OPTIONS } from '../../lib/commercial-dates'
 
+/** Puesto en la lista ordenable del admin. Sin él la colección sale gris y no se puede abrir,
+ *  así que toda colección nueva (plantillas, «Duplicar para otra fecha») debe traerlo. */
+export const collectionRankField = orderRankField({ type: 'commercialCollection', newItemPosition: 'before' })
+export const newCollectionRank = (getClient: (o: { apiVersion: string }) => any): Promise<string> =>
+    (collectionRankField as any).initialValue({}, { getClient })
+
 /**
  * Colecciones comerciales del inicio (ej. "Telas para Navidad").
  *
@@ -40,7 +46,7 @@ export const commercialCollection = defineType({
     // Orden del inicio: se cambia arrastrando las colecciones en la lista del panel
     orderings: [orderRankOrdering],
     fields: [
-        orderRankField({ type: 'commercialCollection', newItemPosition: 'before' }),
+        collectionRankField,
         defineField({
             name: 'title',
             title: 'Nombre de la colección',

@@ -3,6 +3,7 @@ import { useClient, type DocumentActionComponent } from 'sanity'
 import { useRouter } from 'sanity/router'
 import { Button, Card, Grid, Stack, Text } from '@sanity/ui'
 import { Copy } from 'lucide-react'
+import { newCollectionRank } from '../schemaTypes/commercialCollection'
 import { COMMERCIAL_DATES, nextSeasonDates, type CommercialDate } from '../../lib/commercial-dates'
 
 const slugify = (s: string) =>
@@ -43,6 +44,8 @@ export const DuplicateForDateAction: DocumentActionComponent = (props) => {
       await client.create({
         _id: id,
         _type: 'commercialCollection',
+        // Sin puesto en la lista ordenable la copia saldría gris y no se podría abrir
+        orderRank: await newCollectionRank(() => client),
         title: date.title,
         highlight: date.highlight,
         subtitle: date.subtitle,
