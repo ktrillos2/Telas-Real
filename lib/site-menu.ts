@@ -1,3 +1,4 @@
+import { stegaClean } from "next-sanity"
 import type { MenuLink, StoreSettings } from "@/lib/store-settings"
 
 /**
@@ -16,7 +17,7 @@ export interface NavLink {
 
 export interface NavColumn {
   title: string
-  contentType?: "manual" | "usage" | "tone" | "offer" | "links"
+  contentType?: "manual" | "usage" | "tone" | "offer" | "links" | "category"
   links: NavLink[]
 }
 
@@ -57,15 +58,43 @@ function cleanLink(l: any): NavLink | null {
  */
 export type ColumnKind = "usage" | "tone" | "offer" | "sublimados" | "links"
 export function columnKind(col: any): ColumnKind {
-  const t = col?.contentType
+  // stegaClean: en desarrollo y en las vistas previas Sanity agrega caracteres invisibles al texto
+  const t = stegaClean(col?.contentType)
   if (t === "usage" || t === "tone" || t === "offer") return t
-  if (t === "manual" || t === "links") return "links"
-  const title = String(col?.title || "").toLowerCase()
+  // Catálogo de Categorías: el servidor ya puso sus enlaces (fillCategoryColumns) y se dibuja como enlaces
+  if (t === "manual" || t === "links" || t === "category") return "links"
+  const title = String(stegaClean(col?.title) || "").toLowerCase()
   if (title.includes("uso")) return "usage"
   if (title.includes("tono")) return "tone"
   if (title.includes("sublimad")) return "sublimados"
   if (title.includes("oferta")) return "offer"
   return "links"
+}
+
+/** Categorías que no van en «Catálogo de Categorías»: las que ya tienen su lugar (Productos, Insumos) */
+const isMenuCategory = (slug: string) => {
+  const s = slug.toLowerCase()
+  return !s.startsWith("productos") && !s.includes("hilo") && !s.includes("tijera") && !s.includes("insumo")
+}
+
+/**
+ * Columnas «Catálogo de Categorías» del Mega Menú: se llenan con las categorías de tela activas que
+ * tienen telas disponibles (Telas y productos → Categorías). Se hace en el servidor (app/layout.tsx).
+ */
+export function fillCategoryColumns<T extends { menu?: any[] } | null | undefined>(header: T, categories: { name?: string; slug?: string }[] | undefined): T {
+  if (!header?.menu) return header
+  const links = (categories || [])
+    .map((c) => ({ name: stegaClean(c?.name), slug: stegaClean(c?.slug) }))
+    .filter((c) => c.name && c.slug && isMenuCategory(c.slug))
+    .map((c) => ({ label: String(c.name).trim(), url: `/tienda/${String(c.slug).trim().replace(/\s+/g, "-")}` }))
+  return {
+    ...header,
+    menu: header.menu.map((m: any) =>
+      Array.isArray(m?.megaMenuColumns) && m.megaMenuColumns.some((c: any) => stegaClean(c?.contentType) === "category")
+        ? { ...m, megaMenuColumns: m.megaMenuColumns.map((c: any) => (stegaClean(c?.contentType) === "category" ? { ...c, contentType: "category", links } : c)) }
+        : m
+    ),
+  }
 }
 
 function cleanColumns(cols: any): NavColumn[] {

@@ -1,5 +1,10 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-18 — Mega Menú: columna «Catálogo de Categorías»
+- Nuevo «Tipo de Contenido» en las columnas del Mega Menú: «Catálogo de Categorías (tipos de tela)». Se llena solo con las categorías activas que tienen telas disponibles (Telas y productos → Categorías), enlazando a /tienda/<categoría>. No incluye Sublimados/Unicolor (columna Productos), Hilos/Tijeras (Insumos) ni Listo para Usar.
+- Se llena en el servidor (`fillCategoryColumns` en `lib/site-menu.ts`, desde `app/layout.tsx`), con lista desplazable en computador y en 2 columnas en celular. El ancho del Mega Menú se ajusta al número de columnas.
+- Las comparaciones del tipo limpian los caracteres invisibles de Sanity (stega) en desarrollo y vistas previas.
+
 ## 2026-12-18 — Mega Menú: cada columna muestra lo que dice su «Tipo de Contenido»
 - La web decidía qué mostrar en cada columna por el título («Usos», «Tonos», «Sublimados», «Oferta») e ignoraba el «Tipo de Contenido» del admin. Ahora manda el tipo (`columnKind` en `lib/site-menu.ts`, usado en `components/header.tsx` y `components/mobile-menu-item.tsx`); el título solo se usa si la columna no tiene tipo.
 - En el admin, «Tipo de Contenido» explica qué muestra cada opción y dónde se editan los catálogos (Telas y productos → Usos / Tonos).

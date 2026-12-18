@@ -144,13 +144,14 @@ export const header = defineType({
                                         defineField({
                                             name: 'contentType',
                                             title: 'Tipo de Contenido',
-                                            description: 'Esto decide qué muestra la columna (no el título). Enlaces Manuales: los que escribas abajo. Catálogo de Usos / Tonos: se llena solo con Telas y productos → Usos / Tonos (edítalos ahí). Ofertas: telas con precio rebajado.',
+                                            description: 'Esto decide qué muestra la columna (no el título). Enlaces Manuales: los que escribas abajo. Catálogo de Usos / Tonos / Categorías: se llena solo con Telas y productos → Usos / Tonos / Categorías (edítalos ahí; en Categorías salen las activas con telas disponibles). Ofertas: telas con precio rebajado.',
                                             type: 'string',
                                             options: {
                                                 list: [
                                                     { title: 'Enlaces Manuales', value: 'manual' },
                                                     { title: 'Catálogo de Usos', value: 'usage' },
                                                     { title: 'Catálogo de Tonos', value: 'tone' },
+                                                    { title: 'Catálogo de Categorías (tipos de tela)', value: 'category' },
                                                     { title: 'Ofertas', value: 'offer' },
                                                 ],
                                                 layout: 'radio'

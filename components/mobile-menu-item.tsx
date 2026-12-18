@@ -189,7 +189,7 @@ export function MobileMenuItem({ item, onNavigate, usages, tones, offers, sublim
                                     </div>
                                 </div>
                             ) : (
-                                <div className="space-y-2">
+                                <div className={columnKind(col) === 'links' && String(col.contentType).includes('category') ? "grid grid-cols-2 gap-2" : "space-y-2"}>
                                     {col.links?.map((link, lIdx) => (
                                         <div key={lIdx} className="space-y-2">
                                             <Link

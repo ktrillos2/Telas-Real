@@ -423,12 +423,15 @@ export function Header({ config, usages = [], tones = [], offers = [], sublimate
                             <div className={cn(
                               "origin-top rounded-2xl border border-border/70 bg-background shadow-[0_18px_45px_-12px_rgba(15,23,42,0.25)]",
                               "animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-200 ease-out",
-                              isCompactMenu(item) ? "w-[260px] p-2" : "w-[min(1000px,calc(100vw-3rem))] p-6"
+                              isCompactMenu(item) ? "w-[260px] p-2" : "w-[min(1100px,calc(100vw-3rem))] p-6"
                             )}>
-                              <div className={cn(
-                                "grid gap-8",
-                                isCompactMenu(item) ? "grid-cols-1 gap-0" : "grid-cols-5"
-                              )}>
+                              <div
+                                className={cn("grid", isCompactMenu(item) ? "grid-cols-1 gap-0" : "gap-8")}
+                                // Tantas columnas como tenga el menú (Ofertas ocupa 2), mínimo 5 como antes
+                                style={isCompactMenu(item) ? undefined : {
+                                  gridTemplateColumns: `repeat(${Math.max(5, (item.megaMenuColumns || []).reduce((n: number, c: any) => n + (columnKind(c) === 'offer' ? 2 : 1), 0))}, minmax(0, 1fr))`,
+                                }}
+                              >
                                 {item.megaMenuColumns?.map((col: any, idx: number) => (
                                   <div key={idx} className={cn("col-span-1", columnKind(col) === 'offer' && "col-span-2")}>
                                     {col.title && !isCompactMenu(item) && <h3 className="font-medium mb-3 text-foreground">{col.title}</h3>}
@@ -549,7 +552,7 @@ export function Header({ config, usages = [], tones = [], offers = [], sublimate
                                       </div>
                                     ) : (
                                       /* FALLBACK DEFAULT LINKS */
-                                      <div className={isCompactMenu(item) ? "flex flex-col gap-0.5" : "-mx-3 space-y-0.5"}>
+                                      <div className={isCompactMenu(item) ? "flex flex-col gap-0.5" : cn("-mx-3 space-y-0.5", columnKind(col) === 'links' && String(col.contentType).includes('category') && "max-h-[300px] overflow-y-auto pr-2 custom-scrollbar")}>
                                         {col.links?.map((link: any, lIdx: number) => (
                                           <div key={lIdx}>
                                           <Link
