@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 import { type NavItem } from "@/components/header"
 import { productPublicPath } from "@/lib/product-url"
 import { usageSlug } from "@/lib/seo"
+import { columnKind } from "@/lib/site-menu"
 
 interface MobileMenuItemProps {
     item: NavItem
@@ -72,7 +73,7 @@ export function MobileMenuItem({ item, onNavigate, usages, tones, offers, sublim
                         <div key={idx} className="space-y-3">
                             {col.title && <h4 className="font-medium text-sm text-foreground/80 border-b border-border/20 pb-1">{col.title}</h4>}
 
-                            {col.title.toLowerCase().includes('uso') ? (
+                            {columnKind(col) === 'usage' ? (
                                 <div className="grid grid-cols-1 gap-2">
                                     {usages?.length > 0 ? (
                                         usages.map((usage: any) => (
@@ -87,7 +88,7 @@ export function MobileMenuItem({ item, onNavigate, usages, tones, offers, sublim
                                         ))
                                     ) : <span className="text-xs italic text-muted-foreground pl-2">No hay usos</span>}
                                 </div>
-                            ) : col.title.toLowerCase().includes('tono') ? (
+                            ) : columnKind(col) === 'tone' ? (
                                 <div className="grid grid-cols-2 gap-2">
                                     {tones?.length > 0 ? (
                                         tones.map((tone: any) => (
@@ -114,7 +115,7 @@ export function MobileMenuItem({ item, onNavigate, usages, tones, offers, sublim
                                         ))
                                     ) : <span className="text-xs italic text-muted-foreground pl-2">No hay tonos</span>}
                                 </div>
-                            ) : col.title.toLowerCase().includes('sublimad') ? (
+                            ) : columnKind(col) === 'sublimados' ? (
                                 <div className="py-2">
                                     <div className="flex gap-4 overflow-x-auto pb-4 -mx-2 px-2 snap-x hide-scrollbar">
                                         {sublimatedProducts && sublimatedProducts.length > 0 ? (
@@ -143,10 +144,10 @@ export function MobileMenuItem({ item, onNavigate, usages, tones, offers, sublim
                                         )}
                                     </div>
                                 </div>
-                            ) : (col.contentType === 'offer' || (col.title.toLowerCase().includes('oferta') && offers?.length > 0)) ? (
+                            ) : columnKind(col) === 'offer' ? (
                                 <div className="py-2">
                                     <div className="flex gap-4 overflow-x-auto pb-4 -mx-2 px-2 snap-x hide-scrollbar">
-                                        {offers.map((offer: any) => (
+                                        {(offers || []).map((offer: any) => (
                                             <Link
                                                 key={offer._id}
                                                 href={productPublicPath(offer.slug)}

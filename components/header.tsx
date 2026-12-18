@@ -18,7 +18,7 @@ import { MobileMenuItem } from "@/components/mobile-menu-item"
 import { useSession } from "next-auth/react"
 import { AuthDrawer } from "@/components/auth-drawer"
 
-import { buildSiteMenu, isCompactMenu, type NavItem } from "@/lib/site-menu"
+import { buildSiteMenu, columnKind, isCompactMenu, type NavItem } from "@/lib/site-menu"
 export type { NavItem, NavColumn, NavLink } from "@/lib/site-menu"
 
 export interface HeaderConfig extends TickerStyle {
@@ -430,11 +430,11 @@ export function Header({ config, usages = [], tones = [], offers = [], sublimate
                                 isCompactMenu(item) ? "grid-cols-1 gap-0" : "grid-cols-5"
                               )}>
                                 {item.megaMenuColumns?.map((col: any, idx: number) => (
-                                  <div key={idx} className={cn("col-span-1", (col.contentType === 'offer' || col.title.toLowerCase().includes('oferta')) && "col-span-2")}>
+                                  <div key={idx} className={cn("col-span-1", columnKind(col) === 'offer' && "col-span-2")}>
                                     {col.title && !isCompactMenu(item) && <h3 className="font-medium mb-3 text-foreground">{col.title}</h3>}
 
                                     {/* LOGICA DINAMICA */}
-                                    {col.title.toLowerCase().includes('uso') ? (
+                                    {columnKind(col) === 'usage' ? (
                                       /* USOS - Always render if title matches 'uso', even if empty */
                                       <div className="grid grid-cols-1 gap-2 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
                                         {usages?.length > 0 ? (
@@ -452,7 +452,7 @@ export function Header({ config, usages = [], tones = [], offers = [], sublimate
                                           <p className="text-xs text-muted-foreground italic">No hay usos disponibles</p>
                                         )}
                                       </div>
-                                    ) : col.title.toLowerCase().includes('tono') ? (
+                                    ) : columnKind(col) === 'tone' ? (
                                       /* TONOS - Always render if title matches 'tono', even if empty */
                                       <div className="grid grid-cols-1 gap-2 max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
                                         {tones?.length > 0 ? (
@@ -482,7 +482,7 @@ export function Header({ config, usages = [], tones = [], offers = [], sublimate
                                           <p className="text-xs text-muted-foreground italic col-span-2">No hay tonos disponibles</p>
                                         )}
                                       </div>
-                                    ) : col.title.toLowerCase().includes('sublimad') ? (
+                                    ) : columnKind(col) === 'sublimados' ? (
                                       /* SUBLIMADOS - Render fetched sublimated products */
                                       <div className="grid grid-cols-2 gap-4 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
                                         {sublimatedProducts?.length > 0 ? (
@@ -512,9 +512,9 @@ export function Header({ config, usages = [], tones = [], offers = [], sublimate
                                           <p className="text-xs text-muted-foreground italic col-span-2">No hay productos disponibles</p>
                                         )}
                                       </div>
-                                    ) : (col.contentType === 'offer' || (col.title.toLowerCase().includes('oferta') && offers?.length > 0)) ? (
+                                    ) : columnKind(col) === 'offer' ? (
                                       <div className="grid grid-cols-2 gap-4">
-                                        {offers.map((offer) => (
+                                        {(offers || []).map((offer) => (
                                           <Link
                                             key={offer._id}
                                             href={productPublicPath(offer.slug)}

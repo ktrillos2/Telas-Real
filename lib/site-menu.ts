@@ -50,6 +50,24 @@ function cleanLink(l: any): NavLink | null {
 }
 
 /** Columnas del admin limpias (enlaces sin texto o sin URL se descartan) */
+/**
+ * Qué muestra una columna del Mega Menú. Manda el «Tipo de Contenido» elegido en el admin
+ * (Enlaces Manuales, Catálogo de Usos, Catálogo de Tonos, Ofertas). Solo si la columna no tiene
+ * tipo se adivina por el título, como antes ("Usos", "Tonos", "Sublimados", "Ofertas").
+ */
+export type ColumnKind = "usage" | "tone" | "offer" | "sublimados" | "links"
+export function columnKind(col: any): ColumnKind {
+  const t = col?.contentType
+  if (t === "usage" || t === "tone" || t === "offer") return t
+  if (t === "manual" || t === "links") return "links"
+  const title = String(col?.title || "").toLowerCase()
+  if (title.includes("uso")) return "usage"
+  if (title.includes("tono")) return "tone"
+  if (title.includes("sublimad")) return "sublimados"
+  if (title.includes("oferta")) return "offer"
+  return "links"
+}
+
 function cleanColumns(cols: any): NavColumn[] {
   return (Array.isArray(cols) ? cols : []).map((c: any) => ({
     ...c,

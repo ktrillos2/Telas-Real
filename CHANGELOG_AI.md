@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-18 — Mega Menú: cada columna muestra lo que dice su «Tipo de Contenido»
+- La web decidía qué mostrar en cada columna por el título («Usos», «Tonos», «Sublimados», «Oferta») e ignoraba el «Tipo de Contenido» del admin. Ahora manda el tipo (`columnKind` en `lib/site-menu.ts`, usado en `components/header.tsx` y `components/mobile-menu-item.tsx`); el título solo se usa si la columna no tiene tipo.
+- En el admin, «Tipo de Contenido» explica qué muestra cada opción y dónde se editan los catálogos (Telas y productos → Usos / Tonos).
+
 ## 2026-12-18 — Menú «Insumos»: cómo editarlo desde el admin
 - La descripción de «Menú Principal» (Encabezado) explica que «Insumos» lo arma la web (Todos los insumos / Hilos / Tijeras) mientras no exista un elemento «Insumos» en la lista, y cómo agregarlo para editar sus enlaces.
 - Nueva tarea en la Guía y el chat de ayuda: «Editar el menú Insumos (hilos, tijeras…) o agregarle opciones».
