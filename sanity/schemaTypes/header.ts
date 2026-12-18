@@ -108,7 +108,7 @@ export const header = defineType({
             title: 'Menú Principal',
             type: 'array',
             description:
-                'Telas, Personalizado, Insumos y Sobre Nosotros tienen su lugar fijo. Para agregar una opción NUEVA al menú, agrega un elemento con su enlace (y si quieres, su Mega Menú). Cada enlace del Mega Menú puede tener sub-opciones. Los enlaces de "De tu interés" y "Sobre Nosotros" se editan en Ajustes de la tienda (aquí puedes sumar más).',
+                'Telas, Personalizado, Insumos y Sobre Nosotros tienen su lugar fijo. Para agregar una opción NUEVA al menú, agrega un elemento con su enlace (y si quieres, su Mega Menú). Cada enlace del Mega Menú puede tener sub-opciones. Los enlaces de "De tu interés" y "Sobre Nosotros" se editan en Ajustes de la tienda (aquí puedes sumar más). INSUMOS: si no está en esta lista, la web muestra Todos los insumos / Hilos / Tijeras; para editarlo, agrega un elemento llamado «Insumos» con Mega Menú y una columna de «Enlaces Manuales» (esos enlaces reemplazan a los de la web).',
             of: [
                 {
                     type: 'object',

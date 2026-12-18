@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-18 — Menú «Insumos»: cómo editarlo desde el admin
+- La descripción de «Menú Principal» (Encabezado) explica que «Insumos» lo arma la web (Todos los insumos / Hilos / Tijeras) mientras no exista un elemento «Insumos» en la lista, y cómo agregarlo para editar sus enlaces.
+- Nueva tarea en la Guía y el chat de ayuda: «Editar el menú Insumos (hilos, tijeras…) o agregarle opciones».
+
 ## 2026-12-16 — Cada tela sublimada muestra solo los diseños de su categoría
 - «Selecciona tu Diseño» (`components/design-selector.tsx`) compara la categoría exacta (sin importar mayúsculas). Se quitó el respaldo por palabras: con él, «BRUSH SUBLIMADO» (Premium) también mostraba los 54 diseños de «BRUSH STANDARD SUBLIMADO». Ahora el Premium muestra sus 355 y el Standard sus 54. Las demás telas sublimadas no cambian.
 
