@@ -4,7 +4,7 @@ import { ACTIVE_BADGE_PROJECTION } from "@/lib/badge"
 import { fixAttributes } from "@/lib/fix-text"
 
 import { useState, Suspense, useMemo, useRef, useEffect } from "react"
-import { useSearchParams, useRouter } from "next/navigation"
+import { useSearchParams, useRouter, usePathname } from "next/navigation"
 import Link from "next/link"
 import { ProductCard } from "@/components/product-card"
 import { FabricUsesCarousel } from "@/components/fabric-uses-carousel"
@@ -227,9 +227,28 @@ type TiendaProps = {
   urlCategories?: string
 }
 
-function TiendaContent({ categoryHeading, categoryIntro, urlUso, urlCategory, urlSearch, initialCategories, initialProducts, initialUsages, initialAvatars, initialSort, initialSalesMetrics, urlTitle, urlProducts, urlCategories }: TiendaProps) {
+function TiendaContent({ categoryHeading: categoryHeadingProp, categoryIntro, urlUso, urlCategory: urlCategoryProp, urlSearch: urlSearchProp, initialCategories, initialProducts, initialUsages, initialAvatars, initialSort, initialSalesMetrics, urlTitle, urlProducts, urlCategories }: TiendaProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
+  // Avatar tocado estando en /tienda/<categoría> o /tienda/telas/<búsqueda>: se pasa a /tienda sin recargar
+  // la página (antes se recargaba entera, los avatares desaparecían ~2 s y los toques se perdían o caían
+  // en otro avatar). Mientras tanto se ignoran la categoría y la búsqueda que venían en la dirección.
+  const pathname = usePathname()
+  const [leftPathFilters, setLeftPathFilters] = useState(false)
+  // Al entrar de nuevo a una categoría o búsqueda (otra dirección), vuelven a contar las de la dirección
+  useEffect(() => { if (pathname !== '/tienda') setLeftPathFilters(false) }, [pathname, urlCategoryProp, urlSearchProp])
+  /** Cambia los filtros de la dirección de /tienda; sin recargar si se viene de /tienda/<categoría> */
+  const replaceStoreUrl = (target: string) => {
+    if (leftPathFilters || window.location.pathname.startsWith('/tienda/')) {
+      setLeftPathFilters(true)
+      window.history.replaceState(null, '', target)
+    } else {
+      router.replace(target, { scroll: false })
+    }
+  }
+  const urlCategory = leftPathFilters ? undefined : urlCategoryProp
+  const urlSearch = leftPathFilters ? undefined : urlSearchProp
+  const categoryHeading = leftPathFilters ? undefined : categoryHeadingProp
   const { data: homeData } = useHomeDataContext()
   const rawCategoryParam = urlCategory || searchParams.get("categoria")
   const categoryParam = rawCategoryParam ? decodeURIComponent(rawCategoryParam) : undefined
@@ -264,10 +283,11 @@ function TiendaContent({ categoryHeading, categoryIntro, urlUso, urlCategory, ur
     fetchSalesMetrics().then(setSalesMetrics).catch(console.error)
   }, [initialSalesMetrics])
 
-  const removeFilterParam = (paramName: string) => {
+  // Varios a la vez: llamarla dos veces seguidas partía de la misma dirección vieja y la 2ª deshacía la 1ª
+  const removeFilterParam = (...paramNames: string[]) => {
     const params = new URLSearchParams(searchParams.toString())
-    params.delete(paramName)
-    router.replace(`/tienda${params.toString() ? `?${params.toString()}` : ""}`, { scroll: false })
+    paramNames.forEach((n) => params.delete(n))
+    replaceStoreUrl(`/tienda${params.toString() ? `?${params.toString()}` : ""}`)
   }
 
   const [activeCategory, setActiveCategory] = useState(categoryParam || "todos")
@@ -456,7 +476,7 @@ function TiendaContent({ categoryHeading, categoryIntro, urlUso, urlCategory, ur
       const params = new URLSearchParams(searchParams.toString())
       params.delete('avatar')
       params.delete('uso')
-      router.replace(`/tienda${params.toString() ? `?${params.toString()}` : ""}`, { scroll: false })
+      replaceStoreUrl(`/tienda${params.toString() ? `?${params.toString()}` : ""}`)
       return
     }
 
@@ -475,7 +495,7 @@ function TiendaContent({ categoryHeading, categoryIntro, urlUso, urlCategory, ur
       params.delete('uso')
     }
 
-    router.replace(`/tienda?${params.toString()}`, { scroll: false })
+    replaceStoreUrl(`/tienda?${params.toString()}`)
   }
 
   // Track whether we are in Insumos view or Telas view
@@ -609,6 +629,9 @@ function TiendaContent({ categoryHeading, categoryIntro, urlUso, urlCategory, ur
   const hasFetchedInitialRef = useRef(false)
 
   useEffect(() => {
+    // Si el filtro cambia mientras llega la respuesta, se descarta la vieja: antes una consulta lenta
+    // (ej. la de la categoría anterior) llegaba después y dejaba los avatares filtrando telas equivocadas
+    let stale = false
     const fetchProducts = async () => {
       // Skip fetching on mount only if we have matching initial products and haven't fetched yet
       if (initialProducts && initialProducts.length > 0 && !hasFetchedInitialRef.current) {
@@ -793,6 +816,7 @@ function TiendaContent({ categoryHeading, categoryIntro, urlUso, urlCategory, ur
           }
         })
 
+        if (stale) return
         // Always display all products as they are in the store list
         setAllProducts(mapped)
 
@@ -812,12 +836,13 @@ function TiendaContent({ categoryHeading, categoryIntro, urlUso, urlCategory, ur
           return newMax;
         });
       } catch (e: any) {
-        setErrorProducts(e.message)
+        if (!stale) setErrorProducts(e.message)
       } finally {
-        setLoadingProducts(false)
+        if (!stale) setLoadingProducts(false)
       }
     }
     fetchProducts()
+    return () => { stale = true }
   }, [activeCategory, effectiveSearch, activeUso, activeTono, activeTipo, productFilters, categoryFilters])
 
   // Resetear a página 1 cuando cambia la categoría
@@ -1633,8 +1658,7 @@ function TiendaContent({ categoryHeading, categoryIntro, urlUso, urlCategory, ur
                       onClick={() => {
                         setActiveAvatar(null)
                         setActiveUso(null)
-                        removeFilterParam("avatar")
-                        removeFilterParam("uso")
+                        removeFilterParam("avatar", "uso")
                       }}
                       className="ml-1 hover:bg-primary/20 rounded-full p-0.5 transition-colors"
                       aria-label="Quitar filtro de avatar"

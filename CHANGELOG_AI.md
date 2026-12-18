@@ -1,5 +1,10 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-18 — Tienda: los avatares responden siempre
+- Al tocar un avatar estando en una categoría (/tienda/crepe…) o una búsqueda (/tienda/telas/brush) la página se recargaba entera: los avatares desaparecían ~2 s y volvían con el carrusel al inicio, así que los toques se perdían o caían en otro avatar. Ahora la dirección cambia sin recargar (`replaceStoreUrl` en `app/tienda/ClientTiendaPage.tsx`), como ya pasaba en /tienda.
+- La «x» del avatar activo quitaba el avatar y el uso en dos pasos y el segundo deshacía el primero: ahora se quitan juntos.
+- Las consultas de telas descartan respuestas viejas que llegan tarde (antes podían dejar el avatar filtrando sobre las telas de la categoría anterior).
+
 ## 2026-12-18 — Mega Menú: columna «Catálogo de Categorías»
 - Nuevo «Tipo de Contenido» en las columnas del Mega Menú: «Catálogo de Categorías (tipos de tela)». Se llena solo con las categorías activas que tienen telas disponibles (Telas y productos → Categorías), enlazando a /tienda/<categoría>. No incluye Sublimados/Unicolor (columna Productos), Hilos/Tijeras (Insumos) ni Listo para Usar.
 - Se llena en el servidor (`fillCategoryColumns` en `lib/site-menu.ts`, desde `app/layout.tsx`), con lista desplazable en computador y en 2 columnas en celular. El ancho del Mega Menú se ajusta al número de columnas.
