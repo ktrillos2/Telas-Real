@@ -1,5 +1,11 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-19 — Brush Standard / Premium: un diseño ya no se cobra con el precio de la otra tela
+- Causa: la ficha del Brush Premium mostraba también los diseños de «BRUSH STANDARD SUBLIMADO» (búsqueda por palabras, corregida el 16-dic), y un diseño Standard elegido ahí se cobraba a $14.200. Pedidos afectados: 10508 (2 líneas) y 10525 (1 línea, probablemente de un carrito armado antes del arreglo).
+- El asistente de sublimación también buscaba por palabras: ahora compara la categoría exacta (`components/sublimacion-wizard.tsx`).
+- Al agregar al carrito, la ficha rechaza un diseño de otra categoría (`app/producto/[slug]/ClientProductView.tsx`).
+- El precio por volumen no mezcla telas: el Standard cuenta en «BRUSH STANDARD» y el Premium en «BRUSH», sin importar cuál sea mayoría.
+
 ## 2026-12-19 — «Selecciona tu Diseño»: las flechas pasan de página y el contador avanza
 - Cada página es lo que se ve (8 diseños en computador, 6 en celular). Las flechas, «Anterior / Siguiente» y deslizar el dedo pasan de página, y «Página X de Y» cambia (antes las flechas solo desplazaban dentro de 40 diseños y el contador seguía en «1 de 2»). Se piden al servidor bloques de 48 diseños (`components/design-selector.tsx`).
 

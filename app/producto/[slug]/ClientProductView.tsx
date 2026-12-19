@@ -24,6 +24,7 @@ import { useRouter } from "next/navigation"
 import { useCart } from "@/lib/contexts/CartContext"
 import { useHomeDataContext } from "@/lib/contexts/HomeDataContext"
 import { toast } from "sonner"
+import { stegaClean } from "next-sanity"
 import { DotLottieReact } from '@lottiefiles/dotlottie-react'
 import { InlineCalculator } from "@/components/inline-calculator"
 import { ShippingDispatchNotice } from "@/components/shipping-dispatch-notice"
@@ -559,6 +560,15 @@ export default function ClientProductView({ product, featuredProducts, initialRe
 
         if (isDemoProduct || !product.is_in_stock) {
             toast.error("Este producto es una muestra de demostración y no se encuentra disponible para la compra.")
+            return
+        }
+
+        // Un diseño de otra tela no se cobra con el precio de esta (ej. diseño de Brush Standard en la ficha del Premium)
+        const designCat = String(stegaClean(selectedDesign?.category) || "").trim().toLowerCase()
+        const productCat = String(stegaClean(product.designCategory) || "").trim().toLowerCase()
+        if (selectedDesign && !selectedDesign.isCustom && designCat && productCat && productCat !== "todos" && designCat !== productCat) {
+            toast.error("Ese diseño es de otra tela. Elige uno de la galería de esta tela para agregarlo al carrito.")
+            setSelectedDesign(null)
             return
         }
 
