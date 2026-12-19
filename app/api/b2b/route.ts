@@ -30,6 +30,40 @@ async function saveLead(data: Record<string, any>, source: string | null): Promi
   }
 }
 
+/**
+ * Copia la solicitud en el Google Sheet «Solicitudes B2B» (script en docs/google-sheet-b2b.gs).
+ * Se activa con B2B_SHEET_WEBHOOK_URL y B2B_SHEET_SECRET en Vercel. Si falla, no frena la solicitud.
+ */
+async function sendToSheet(data: Record<string, any>): Promise<boolean> {
+  const url = process.env.B2B_SHEET_WEBHOOK_URL;
+  const secret = process.env.B2B_SHEET_SECRET;
+  if (!url || !secret) return false;
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        secret,
+        nombre: data.nombre,
+        correo: data.correo,
+        telefono: data.telefono,
+        ciudad: data.ciudad,
+        intereses: Array.isArray(data.intereses) ? data.intereses : [],
+        volumen: data.volumen,
+        necesidad: data.necesidad,
+      }),
+      redirect: "follow",
+      signal: AbortSignal.timeout(8000),
+    });
+    const out = await res.json().catch(() => null);
+    if (!out?.ok) console.error("[B2B] El Sheet no aceptó la solicitud:", res.status, out?.error);
+    return Boolean(out?.ok);
+  } catch (err) {
+    console.error("[B2B] No se pudo enviar la solicitud al Sheet:", err);
+    return false;
+  }
+}
+
 const resend = new Resend(process.env.RESEND_API_KEY || "re_dummy");
 
 export async function POST(req: Request) {
@@ -50,7 +84,8 @@ export async function POST(req: Request) {
     }
 
     // 1. Guardar en Sanity primero: la solicitud no se pierde aunque falle el correo
-    const leadId = await saveLead(data, req.headers.get("referer"));
+    // 2. Copia en el Google Sheet (en paralelo con el correo; si falla, sigue)
+    const [leadId, inSheet] = await Promise.all([saveLead(data, req.headers.get("referer")), sendToSheet(data)]);
 
     // TODO: Reemplazar el correo de destino "ventas@telasreal.com" por los correos definitivos indicados por el usuario
     const destinatarios = ["ventas@telasreal.com", "tiendavirtual@telasreal.com"];
@@ -72,8 +107,8 @@ export async function POST(req: Request) {
 
     if (error) {
       console.error("Resend error (B2B):", error);
-      // Si quedó guardada en Sanity, para el cliente la solicitud fue recibida
-      if (leadId) return NextResponse.json({ success: true, leadId }, { status: 200 });
+      // Si quedó guardada en Sanity o en el Sheet, para el cliente la solicitud fue recibida
+      if (leadId || inSheet) return NextResponse.json({ success: true, leadId }, { status: 200 });
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 

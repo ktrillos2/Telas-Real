@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-19 — Formulario B2B → Google Sheet
+- Cada solicitud de la página Empresas (B2B) se copia como fila en el Sheet «Solicitudes B2B» (pestaña Solicitudes: fecha, nombre, correo, teléfono, ciudad, productos de interés, volumen y necesidad). Va en paralelo con el guardado en Sanity y el correo; si el Sheet falla, la solicitud sigue (`sendToSheet` en `app/api/b2b/route.ts`).
+- El script del Sheet está en `docs/google-sheet-b2b.gs`. Se activa con `B2B_SHEET_WEBHOOK_URL` y `B2B_SHEET_SECRET` en Vercel (la misma clave va en el script).
+
 ## 2026-12-19 — Brush Standard / Premium: un diseño ya no se cobra con el precio de la otra tela
 - Causa: la ficha del Brush Premium mostraba también los diseños de «BRUSH STANDARD SUBLIMADO» (búsqueda por palabras, corregida el 16-dic), y un diseño Standard elegido ahí se cobraba a $14.200. Pedidos afectados: 10508 (2 líneas) y 10525 (1 línea, probablemente de un carrito armado antes del arreglo).
 - El asistente de sublimación también buscaba por palabras: ahora compara la categoría exacta (`components/sublimacion-wizard.tsx`).
