@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-19 — «Selecciona tu Diseño»: las flechas pasan de página y el contador avanza
+- Cada página es lo que se ve (8 diseños en computador, 6 en celular). Las flechas, «Anterior / Siguiente» y deslizar el dedo pasan de página, y «Página X de Y» cambia (antes las flechas solo desplazaban dentro de 40 diseños y el contador seguía en «1 de 2»). Se piden al servidor bloques de 48 diseños (`components/design-selector.tsx`).
+
 ## 2026-12-18 — Tienda: los avatares responden siempre
 - Al tocar un avatar estando en una categoría (/tienda/crepe…) o una búsqueda (/tienda/telas/brush) la página se recargaba entera: los avatares desaparecían ~2 s y volvían con el carrusel al inicio, así que los toques se perdían o caían en otro avatar. Ahora la dirección cambia sin recargar (`replaceStoreUrl` en `app/tienda/ClientTiendaPage.tsx`), como ya pasaba en /tienda.
 - La «x» del avatar activo quitaba el avatar y el uso en dos pasos y el segundo deshacía el primero: ahora se quitan juntos.

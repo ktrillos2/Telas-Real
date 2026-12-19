@@ -30,7 +30,18 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
   const [designs, setDesigns] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
-  const [page, setPage] = useState(0)
+  // Paginación por pantallas: cada página es lo que se ve (2 filas de 4 = 8 en computador, de 3 = 6 en celular).
+  // Las flechas y «Anterior / Siguiente» pasan de página y el contador dice «Página X de Y».
+  // firstIndex = posición del primer diseño a la vista; se piden al servidor bloques de 48 (múltiplo de 8 y de 6).
+  const [firstIndex, setFirstIndex] = useState(0)
+  const [perView, setPerView] = useState(8)
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 640px)")
+    const update = () => setPerView(mq.matches ? 8 : 6)
+    update()
+    mq.addEventListener("change", update)
+    return () => mq.removeEventListener("change", update)
+  }, [])
   const [totalDesigns, setTotalDesigns] = useState(0)
   const [selectedDesignId, setSelectedDesignId] = useState<string | null>(null)
   // Diseño preseleccionado: se muestra primero aunque esté en otra página de resultados
@@ -43,16 +54,12 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null)
   const abortControllerRef = useRef<AbortController | null>(null)
 
-  const scrollerRef = useRef<HTMLDivElement>(null)
-  // Flechas: avanzan una "pantalla" de 3 columnas
-  const scrollDesigns = (dir: 1 | -1) => {
-    const el = scrollerRef.current
-    if (el) el.scrollBy({ left: dir * el.clientWidth, behavior: "smooth" })
-  }
-  useEffect(() => {
-    scrollerRef.current?.scrollTo({ left: 0 })
-  }, [page])
-  const ITEMS_PER_PAGE = 40
+  const ITEMS_PER_PAGE = 48
+  const currentView = Math.floor(firstIndex / perView)
+  const page = Math.floor((currentView * perView) / ITEMS_PER_PAGE)
+  // Bloque que ya llegó del servidor: mientras llega otro se muestran los recuadros de carga
+  const [loadedKey, setLoadedKey] = useState("")
+  const lastSearchRef = useRef(searchTerm)
 
   // Fetch Designs
   useEffect(() => {
@@ -90,6 +97,7 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
         })
         setDesigns(data.items)
         setTotalDesigns(data.total)
+        setLoadedKey(`${page}|${searchTerm}|${category}`)
       } catch (error) {
         console.error("Error fetching designs:", error)
       } finally {
@@ -97,9 +105,12 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
       }
     }
 
+    // Espera solo al escribir en el buscador; al pasar de página se pide de una vez
+    const searchChanged = lastSearchRef.current !== searchTerm
+    lastSearchRef.current = searchTerm
     const timer = setTimeout(() => {
       fetchDesigns()
-    }, 500) // Debounce search
+    }, searchChanged ? 500 : 0)
 
     return () => clearTimeout(timer)
   }, [searchTerm, page, category])
@@ -249,7 +260,14 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
     onDesignSelect("", "", false)
   }
 
-  const totalPages = Math.ceil(totalDesigns / ITEMS_PER_PAGE)
+  const totalPages = Math.max(1, Math.ceil(totalDesigns / perView))
+  const goToPage = (dir: 1 | -1) =>
+    setFirstIndex(() => Math.min(totalPages - 1, Math.max(0, currentView + dir)) * perView)
+  const pageReady = !loading && loadedKey === `${page}|${searchTerm}|${category}`
+  const viewStart = currentView * perView - page * ITEMS_PER_PAGE
+  const visibleDesigns = displayDesigns.slice(viewStart, viewStart + perView)
+  // Celular: deslizar el dedo también pasa de página
+  const touchStartX = useRef<number | null>(null)
 
   // Clear file state when modal is closed without saving
   useEffect(() => {
@@ -277,7 +295,7 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value)
-              setPage(0) // Reset to first page
+              setFirstIndex(0) // Vuelve a la primera página
             }}
           />
         </div>
@@ -502,35 +520,44 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
         </Dialog>
         )}
 
-      {/* Diseños más pequeños: 2 filas de 3 en celular y de 4 en pantallas más anchas; sin barra de desplazamiento,
-          se mueven con las flechas (o deslizando en el celular). La paginación de abajo se mantiene. */}
+      {/* 2 filas de 3 en celular y de 4 en pantallas más anchas. Cada página es lo que se ve; las flechas,
+          «Anterior / Siguiente» y deslizar el dedo pasan de página, y el contador lo refleja. */}
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">Usa las flechas para ver más diseños</p>
+        <p className="text-xs text-muted-foreground">
+          {totalPages > 1 ? `Página ${currentView + 1} de ${totalPages} · usa las flechas para ver más` : "Diseños disponibles"}
+        </p>
         <div className="flex gap-1.5">
-          <button type="button" aria-label="Diseños anteriores" onClick={() => scrollDesigns(-1)} className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/50 cursor-pointer">
+          <button type="button" aria-label="Diseños anteriores" onClick={() => goToPage(-1)} disabled={currentView === 0} className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/50 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <button type="button" aria-label="Más diseños" onClick={() => scrollDesigns(1)} className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/50 cursor-pointer">
+          <button type="button" aria-label="Más diseños" onClick={() => goToPage(1)} disabled={currentView >= totalPages - 1} className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/50 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
       </div>
       <div
-        ref={scrollerRef}
-        className="grid grid-flow-col grid-rows-2 auto-cols-[calc((100%-1rem)/3)] sm:auto-cols-[calc((100%-1.5rem)/4)] gap-2 overflow-x-auto overscroll-x-contain snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="grid grid-cols-3 sm:grid-cols-4 gap-2 touch-pan-y"
+        onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX }}
+        onTouchEnd={(e) => {
+          const start = touchStartX.current
+          touchStartX.current = null
+          if (start === null) return
+          const dx = e.changedTouches[0].clientX - start
+          if (Math.abs(dx) > 50) goToPage(dx < 0 ? 1 : -1)
+        }}
       >
         {/* Loading State */}
-        {loading ? (
-          Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="snap-start aspect-square bg-muted animate-pulse rounded-xl" />
+        {!pageReady ? (
+          Array.from({ length: perView }).map((_, i) => (
+            <div key={i} className="aspect-square bg-muted animate-pulse rounded-xl" />
           ))
         ) : (
           /* Designs Grid */
-          displayDesigns.map((design) => (
+          visibleDesigns.map((design) => (
             <div
               key={design._id}
               onClick={() => handleSelect(design)}
-              className={`snap-start relative group cursor-pointer rounded-xl overflow-hidden border-2 aspect-square transition-all bg-muted
+              className={`relative group cursor-pointer rounded-xl overflow-hidden border-2 aspect-square transition-all bg-muted
                     ${selectedDesignId === design._id ? 'border-primary ring-2 ring-primary/20 scale-95' : 'border-transparent hover:border-border'}`}
             >
               <Image
@@ -561,24 +588,24 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
       </div>
 
       {/* Pagination */}
-      {!loading && totalPages > 1 && (
+      {pageReady && totalPages > 1 && (
         <div className="flex items-center justify-between mt-6 pt-4 border-t border-border">
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setPage(p => Math.max(0, p - 1))}
-            disabled={page === 0}
+            onClick={() => goToPage(-1)}
+            disabled={currentView === 0}
           >
             <ChevronLeft className="h-4 w-4 mr-2" /> Anterior
           </Button>
           <span className="text-xs text-muted-foreground">
-            Página {page + 1} de {totalPages}
+            Página {currentView + 1} de {totalPages}
           </span>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
-            disabled={page >= totalPages - 1}
+            onClick={() => goToPage(1)}
+            disabled={currentView >= totalPages - 1}
           >
             Siguiente <ChevronRight className="h-4 w-4 ml-2" />
           </Button>
