@@ -3,6 +3,8 @@
  *
  * Pega este código en el Sheet «Solicitudes B2B - Formulario Empresarial telasreal.com»:
  *   Extensiones → Apps Script → borra lo que haya, pega esto y guarda.
+ * Si lo creaste como proyecto aparte (script.google.com → Nuevo proyecto), pon en SHEET_ID el ID del
+ * Sheet: lo que va entre /d/ y /edit en su dirección.
  * Luego: Implementar → Nueva implementación → tipo «Aplicación web»
  *   - Ejecutar como: Yo
  *   - Quién tiene acceso: Cualquier usuario
@@ -11,6 +13,7 @@
  */
 const SECRET = 'PEGA_AQUI_LA_CLAVE'
 const SHEET_NAME = 'Solicitudes'
+const SHEET_ID = '' // vacío si el script se creó desde el Sheet (Extensiones → Apps Script)
 
 function doPost(e) {
   let data = {}
@@ -31,7 +34,8 @@ function doPost(e) {
   const lock = LockService.getScriptLock()
   lock.waitLock(10000)
   try {
-    const sheet = SpreadsheetApp.getActive().getSheetByName(SHEET_NAME) || SpreadsheetApp.getActive().getSheets()[0]
+    const book = SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActive()
+    const sheet = book.getSheetByName(SHEET_NAME) || book.getSheets()[0]
     sheet.appendRow([
       Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm'),
       text(data.nombre),
