@@ -84,8 +84,9 @@ export async function POST(req: Request) {
     }
 
     // 1. Guardar en Sanity primero: la solicitud no se pierde aunque falle el correo
-    // 2. Copia en el Google Sheet (en paralelo con el correo; si falla, sigue)
-    const [leadId, inSheet] = await Promise.all([saveLead(data, req.headers.get("referer")), sendToSheet(data)]);
+    // 2. Copia en el Google Sheet, en paralelo: ni Sanity ni el correo la esperan (sendToSheet nunca lanza error)
+    const sheetCopy = sendToSheet(data);
+    const leadId = await saveLead(data, req.headers.get("referer"));
 
     // TODO: Reemplazar el correo de destino "ventas@telasreal.com" por los correos definitivos indicados por el usuario
     const destinatarios = ["ventas@telasreal.com", "tiendavirtual@telasreal.com"];
@@ -99,11 +100,13 @@ export async function POST(req: Request) {
         correo,
         telefono,
         ciudad,
-        intereses,
+        intereses: Array.isArray(intereses) ? intereses : [],
         volumen,
         necesidad,
       }) as React.ReactElement,
     });
+
+    const inSheet = await sheetCopy;
 
     if (error) {
       console.error("Resend error (B2B):", error);

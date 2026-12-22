@@ -103,7 +103,7 @@ export const header = defineType({
                 hotspot: true,
             },
         }),
-        // Copia única del menú de la web al admin (lib/site-menu-server.ts): desde ahí la web muestra el menú tal cual
+        // El 2026-12-22 el menú de la web se copió al admin: con «menuManaged» la web muestra el menú tal cual
         defineField({ name: 'menuManaged', title: 'Menú manejado desde el admin', type: 'boolean', hidden: true, readOnly: true }),
         defineField({ name: 'menuLegacyJson', title: 'Menú anterior (copia de respaldo)', type: 'text', hidden: true, readOnly: true }),
         defineField({

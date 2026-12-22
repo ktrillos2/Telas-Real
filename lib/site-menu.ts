@@ -74,7 +74,7 @@ export function columnKind(col: any): ColumnKind {
 /** Categorías que no van en «Catálogo de Categorías»: las que ya tienen su lugar (Productos, Insumos) */
 const isMenuCategory = (slug: string) => {
   const s = slug.toLowerCase()
-  return !s.startsWith("productos") && !s.includes("hilo") && !s.includes("tijera") && !s.includes("insumo")
+  return !s.startsWith("productos") && !s.includes("sublimad") && !s.includes("unicolor") && !s.includes("hilo") && !s.includes("tijera") && !s.includes("insumo")
 }
 
 /**
@@ -118,7 +118,7 @@ export function buildSiteMenu(config: { menu?: any[]; menuManaged?: boolean } | 
   const menu: any[] = (config?.menu || []).filter((m) => m && m.label)
 
   // El admin manda (Encabezado → Menú Principal): se muestra tal cual, en su orden, sin opciones fijas
-  // ni ocultas por nombre. Lo activa la copia única de lib/site-menu-server.ts.
+  // ni ocultas por nombre. «menuManaged» quedó activo el 2026-12-22, cuando el menú de la web se copió al admin.
   if (config?.menuManaged) {
     return menu
       .filter((m) => m.hideFromMenu !== true)

@@ -1,5 +1,10 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-22 — Correcciones de la revisión de Codex
+- Galería de diseños (`components/design-selector.tsx`): se descartan respuestas viejas al buscar o pasar de página rápido (podía quedarse cargando), y un diseño preseleccionado por enlace ya no deja a otro sin página.
+- Formulario B2B: el correo ya no espera al Google Sheet, y no falla si no llegan productos de interés.
+- Menú: la copia del menú al admin ya se hizo en producción (2026-12-22), así que se eliminó `lib/site-menu-server.ts`. «Catálogo de Categorías» excluye también por nombre Sublimados y Unicolor.
+
 ## 2026-12-22 — Tienda: el primer toque en un avatar ya no se pierde
 - Los avatares son enlaces reales: si se tocan antes de que la página termine de cargar, el navegador abre la tienda con ese filtro (antes ese toque se perdía). Ya cargada, filtran al instante.
 - Dentro de `/tienda` la dirección cambia sin ir al servidor: la respuesta tardía de un toque anterior apagaba el avatar recién tocado. Desde `/usos/…` se sigue navegando (`replaceStoreUrl` en `app/tienda/ClientTiendaPage.tsx`).

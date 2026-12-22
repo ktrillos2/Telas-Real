@@ -63,6 +63,8 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
 
   // Fetch Designs
   useEffect(() => {
+    // Si cambia la búsqueda o la página antes de que llegue la respuesta, la vieja se descarta
+    let stale = false
     const fetchDesigns = async () => {
       setLoading(true)
       try {
@@ -95,13 +97,17 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
           search: searchTerm.replace(/\*/g, " "),
           category: category || null,
         })
+        if (stale) return
         setDesigns(data.items)
         setTotalDesigns(data.total)
         setLoadedKey(`${page}|${searchTerm}|${category}`)
       } catch (error) {
+        if (stale) return
         console.error("Error fetching designs:", error)
+        setDesigns([])
+        setLoadedKey(`${page}|${searchTerm}|${category}`)
       } finally {
-        setLoading(false)
+        if (!stale) setLoading(false)
       }
     }
 
@@ -112,7 +118,10 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
       fetchDesigns()
     }, searchChanged ? 500 : 0)
 
-    return () => clearTimeout(timer)
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
   }, [searchTerm, page, category])
 
   // Custom File Drop
@@ -265,7 +274,12 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
     setFirstIndex(() => Math.min(totalPages - 1, Math.max(0, currentView + dir)) * perView)
   const pageReady = !loading && loadedKey === `${page}|${searchTerm}|${category}`
   const viewStart = currentView * perView - page * ITEMS_PER_PAGE
-  const visibleDesigns = displayDesigns.slice(viewStart, viewStart + perView)
+  const pageDesigns = designs.slice(viewStart, viewStart + perView)
+  // El preseleccionado se agrega de primero en la página 1 sin correr a los demás (así ninguno queda sin página)
+  const visibleDesigns =
+    pinnedDesign && currentView === 0 && !searchTerm
+      ? [pinnedDesign, ...pageDesigns.filter((d) => d._id !== pinnedDesign._id)]
+      : pageDesigns
   // Celular: deslizar el dedo también pasa de página
   const touchStartX = useRef<number | null>(null)
 
