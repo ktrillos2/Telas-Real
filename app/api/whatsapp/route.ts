@@ -6,14 +6,15 @@ import {
   sendWhatsAppPing,
   disconnectWhatsApp
 } from '@/lib/whatsapp/service';
+import { internationalPhone } from '@/lib/whatsapp/kt';
 import { isAdminPasswordConfigured, isAdminRequest } from '@/lib/whatsapp/admin-auth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export const maxDuration = 60;
 
-// Número fijo para el botón "Enviar mensaje de prueba" del admin. Vive solo en el servidor:
-// el navegador nunca lo recibe ni puede elegir otro destinatario.
+// Número por defecto del botón "Enviar mensaje de prueba". Vive solo en el servidor: el navegador nunca lo recibe.
+// Quien entró con la contraseña puede escribir otro celular; el texto siempre es el de prueba.
 const PING_PHONE = (process.env.WHATSAPP_PING_PHONE || '573116360057').replace(/\D/g, '');
 const PING_MESSAGE = '✨ *Telas Real* | Mensaje de prueba exitoso.\n\nEl bot de WhatsApp está conectado y listo para enviar notificaciones automáticas de pedidos.';
 
@@ -72,7 +73,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { action, template, data } = body;
+    const { action, template, data, phone } = body;
 
     if (action === 'logout' || action === 'disconnect') {
       const result = await disconnectWhatsApp();
@@ -84,9 +85,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(result);
     }
 
-    // Mensaje de prueba al número fijo del servidor: solo se informa si salió o no
+    // Mensaje de prueba: solo se informa si salió o no
     if (action === 'ping') {
-      const result: any = await sendWhatsAppPing(PING_PHONE, PING_MESSAGE);
+      const testPhone = phone ? internationalPhone(phone) : PING_PHONE;
+      if (!testPhone) return NextResponse.json({ success: false, error: 'Escribe un celular válido, por ejemplo 300 123 4567.' }, { status: 400 });
+      const result: any = await sendWhatsAppPing(testPhone.replace(/\D/g, ''), PING_MESSAGE);
       return NextResponse.json(
         result?.success
           ? { success: true }
