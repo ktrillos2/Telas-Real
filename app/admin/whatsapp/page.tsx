@@ -31,6 +31,7 @@ function WhatsAppPanel({ onUnauthorized, onLogout }: { onUnauthorized: () => voi
 
   // Control de pruebas de mensaje
   const [testSending, setTestSending] = useState(false);
+  const [testPhone, setTestPhone] = useState('');
   const [testSuccess, setTestSuccess] = useState<string | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
 
@@ -200,7 +201,7 @@ function WhatsAppPanel({ onUnauthorized, onLogout }: { onUnauthorized: () => voi
     }
   };
 
-  // El número de destino lo define el servidor (/api/whatsapp, acción "ping"): aquí no se muestra
+  // Sin número escrito, el servidor usa el de control (/api/whatsapp, acción "ping"), que aquí no se muestra
   const handleSendTestMessage = async () => {
     setTestSending(true);
     setTestSuccess(null);
@@ -210,7 +211,7 @@ function WhatsAppPanel({ onUnauthorized, onLogout }: { onUnauthorized: () => voi
       const res = await fetch(`/api/whatsapp?_t=${Date.now()}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'ping' }),
+        body: JSON.stringify({ action: 'ping', phone: testPhone.trim() || undefined }),
       });
 
       const data = await res.json();
@@ -330,8 +331,16 @@ function WhatsAppPanel({ onUnauthorized, onLogout }: { onUnauthorized: () => voi
                 </div>
 
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Envía un mensaje de prueba al número de control de Telas Real para confirmar que los mensajes salen correctamente.
+                  Envía un mensaje de prueba para confirmar que los mensajes salen correctamente. Si no escribes un número, llega al de control de Telas Real.
                 </p>
+                <input
+                  type="tel"
+                  value={testPhone}
+                  onChange={(e) => setTestPhone(e.target.value)}
+                  placeholder="Celular (opcional), ej. 300 123 4567"
+                  aria-label="Celular para el mensaje de prueba"
+                  className="w-full py-2 px-3 rounded-xl text-xs bg-white border border-slate-200 text-slate-800 outline-none focus:border-emerald-500"
+                />
 
                 {/* Feedback de envío */}
                 {testSuccess && (
