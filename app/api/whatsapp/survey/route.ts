@@ -6,20 +6,21 @@ import resend from "@/lib/resend"
 export const dynamic = "force-dynamic"
 
 /**
- * Respuestas de la encuesta de satisfacción por WhatsApp (las envía el bot de Railway).
- * Guarda la calificación (1 a 5) o el comentario en el pedido más reciente de ese teléfono
- * al que se le envió la encuesta. Si la calificación es de 3 o menos, avisa por correo.
+ * Respuestas de la encuesta de satisfacción por WhatsApp (las envía el panel de K&T o el bot de Railway).
+ * Guarda la calificación (1 a 5) o el comentario en el pedido de la encuesta (referencia) o, si no viene,
+ * en el más reciente de ese teléfono al que se le envió la encuesta. Si la calificación es de 3 o menos, avisa por correo.
  */
 
 const ALERT_EMAIL = process.env.SURVEY_ALERT_EMAIL || "tiendavirtual@telasreal.com"
 
 function isAuthorized(req: NextRequest): boolean {
-  const secret = (process.env.WHATSAPP_API_SECRET || "").trim()
   const provided = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim()
-  if (!secret || !provided) return false
-  const a = crypto.createHash("sha256").update(provided).digest()
-  const b = crypto.createHash("sha256").update(secret).digest()
-  return crypto.timingSafeEqual(a, b)
+  if (!provided) return false
+  const hash = (value: string) => crypto.createHash("sha256").update(value).digest()
+  // Llave del panel de K&T (bot oficial) o secreto del bot anterior
+  return [process.env.KT_WHATSAPP_KEY, process.env.WHATSAPP_API_SECRET]
+    .map((secret) => (secret || "").trim())
+    .some((secret) => secret !== "" && crypto.timingSafeEqual(hash(provided), hash(secret)))
 }
 
 const last10 = (phone: unknown) => String(phone ?? "").replace(/\D/g, "").slice(-10)
@@ -29,7 +30,7 @@ const escapeHtml = (text: unknown) =>
 export async function POST(req: NextRequest) {
   if (!isAuthorized(req)) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 })
 
-  const { phone, rating, comment, text } = await req.json().catch(() => ({}))
+  const { phone, rating, comment, text, referencia } = await req.json().catch(() => ({}))
   const phone10 = last10(phone)
   const score = Number(rating)
   const hasRating = Number.isInteger(score) && score >= 1 && score <= 5
@@ -46,7 +47,8 @@ export async function POST(req: NextRequest) {
     }`,
     { since }
   )
-  const order = candidates.find((o) => last10(o.phone) === phone10)
+  const fromPhone = candidates.filter((o) => last10(o.phone) === phone10)
+  const order = fromPhone.find((o) => String(o.orderNumber || o._id) === String(referencia || "")) || fromPhone[0]
   if (!order) {
     console.warn(`[Encuesta] Respuesta sin pedido asociado (•••${phone10.slice(-2)})`)
     return NextResponse.json({ success: false, error: "ORDER_NOT_FOUND" }, { status: 404 })

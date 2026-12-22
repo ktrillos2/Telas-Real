@@ -83,12 +83,7 @@ export function PaymentButton({ order }: PaymentButtonProps) {
                 const transaction = result?.transaction || {}
                 console.log('Transaction result:', transaction)
 
-                const wompiDetails = {
-                    transactionId: transaction.id || undefined,
-                    wompiStatus: transaction.status || (transaction.id ? 'APPROVED' : undefined),
-                    paymentMethodType: transaction.payment_method_type || transaction.paymentMethodType || (transaction.payment_method ? transaction.payment_method.type : undefined),
-                    paymentDate: transaction.status === 'APPROVED' ? new Date().toISOString() : undefined
-                }
+                const wompiDetails = { transactionId: transaction.id || undefined }
 
                 try {
                     if (transaction.id) {

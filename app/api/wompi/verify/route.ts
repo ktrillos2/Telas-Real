@@ -18,21 +18,15 @@ export async function GET(request: Request) {
         const { searchParams } = new URL(request.url)
         const transactionId = searchParams.get('id')
         const orderIdParam = searchParams.get('orderId')
-        const env = searchParams.get('env')
 
         console.log(`[Wompi Verify API] Verifying transaction: ${transactionId}, orderId: ${orderIdParam}`)
 
         if (transactionId) {
             // Fetch transaction securely from Wompi API
-            const transaction = await fetchWompiTransaction(transactionId, env)
+            const transaction = await fetchWompiTransaction(transactionId)
 
             if (transaction) {
-                // If reference is missing in transaction, use orderIdParam
-                if (!transaction.reference && orderIdParam) {
-                    transaction.reference = orderIdParam
-                }
-
-                // Sync directly to order
+                // El pedido sale de la referencia que firmó Wompi, nunca del orderId de la URL
                 const syncResult = await syncWompiTransactionToOrder(transaction)
 
                 return NextResponse.json({
@@ -62,7 +56,6 @@ export async function GET(request: Request) {
                     orderNumber,
                     status,
                     wompiStatus,
-                    wompiTransactionId,
                     total
                 }`,
                 { orderIdParam, numericRef }

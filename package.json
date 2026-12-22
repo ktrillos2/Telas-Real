@@ -64,6 +64,7 @@
     "framer-motion": "^12.34.0",
     "fuse.js": "^7.1.0",
     "googleapis": "^171.4.0",
+    "groq-js": "1.26.0",
     "input-otp": "1.4.1",
     "jsdom": "^30.0.1",
     "lucide-react": "^0.454.0",

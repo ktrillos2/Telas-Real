@@ -20,6 +20,12 @@ export async function POST(request: Request) {
             )
         }
 
+        // Esta ruta solo firma los pagos de /carrito (TR-<fecha>-<n>), que no tienen pedido. El pago de un pedido
+        // se firma en app/actions/wompi.ts, que valida el total.
+        if (!/^TR-\d+-\d+$/.test(String(reference))) {
+            return NextResponse.json({ error: 'Invalid reference' }, { status: 400 })
+        }
+
         // Wompi signature format: SHA256(reference + amount + currency + integritySecret)
         // Amount must be in cents (e.g. 10000 for $100.00) if currency allows decimals, 
         // but Wompi documentation says "Cadena que concatena la referencia de la transacción, 
@@ -34,7 +40,7 @@ export async function POST(request: Request) {
         const rawString = `${reference}${amount}${currency}${integritySecret}`
         const signature = crypto.createHash('sha256').update(rawString).digest('hex')
 
-        return NextResponse.json({ signature, hash: rawString }) // returning hash for debug if needed, maybe remove later
+        return NextResponse.json({ signature })
     } catch (error) {
         console.error('Error generating signature:', error)
         return NextResponse.json(

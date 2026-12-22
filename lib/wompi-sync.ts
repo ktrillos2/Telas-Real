@@ -1,7 +1,7 @@
 import crypto from 'crypto'
 import { createClient } from 'next-sanity'
 import { apiVersion, dataset, projectId } from '@/sanity/env'
-import { sendOrderEmail } from '@/lib/email-notifications'
+import { sendGiftEmail, sendOrderEmail } from '@/lib/email-notifications'
 import { claimOrderFlag, releaseOrderFlag } from '@/lib/order-flags'
 
 const sanityClient = createClient({
@@ -13,12 +13,10 @@ const sanityClient = createClient({
 })
 
 /**
- * Determines Wompi API Base URL (Sandbox vs Production)
+ * Determines Wompi API Base URL (Sandbox vs Production).
+ * Lo deciden únicamente las llaves del servidor.
  */
-export function getWompiBaseUrl(envParam?: string | null): string {
-    if (envParam === 'test' || envParam === 'sandbox') return 'https://sandbox.wompi.co/v1'
-    if (envParam === 'prod' || envParam === 'production') return 'https://production.wompi.co/v1'
-
+export function getWompiBaseUrl(): string {
     const privateKey = process.env.WOMPI_PRIVATE_KEY || ''
     const publicKey = process.env.NEXT_PUBLIC_WOMPI_PUBLIC_KEY || ''
 
@@ -32,10 +30,10 @@ export function getWompiBaseUrl(envParam?: string | null): string {
 /**
  * Fetches transaction details directly from Wompi API
  */
-export async function fetchWompiTransaction(transactionId: string, envParam?: string | null) {
+export async function fetchWompiTransaction(transactionId: string) {
     if (!transactionId) return null
 
-    const baseUrl = getWompiBaseUrl(envParam)
+    const baseUrl = getWompiBaseUrl()
     const privateKey = process.env.WOMPI_PRIVATE_KEY
     const publicKey = process.env.NEXT_PUBLIC_WOMPI_PUBLIC_KEY
 
@@ -50,7 +48,7 @@ export async function fetchWompiTransaction(transactionId: string, envParam?: st
     }
 
     try {
-        const res = await fetch(`${baseUrl}/transactions/${transactionId}`, {
+        const res = await fetch(`${baseUrl}/transactions/${encodeURIComponent(transactionId)}`, {
             headers,
             cache: 'no-store',
         })
@@ -120,6 +118,56 @@ export function validateWompiEventSignature(body: any): boolean {
     }
 }
 
+/** Estado que deja la transacción en el pedido, o null si no debe tocarlo. */
+export function nextOrderStatus(order: any, transactionId: string, wompiStatus: string): string | null {
+    const sameTransaction = Boolean(transactionId) && order.wompiTransactionId === transactionId
+    const isOpen = !order.status || order.status === 'pending' || order.status === 'cancelled'
+
+    if (wompiStatus === 'APPROVED') {
+        // Pago ya aplicado y luego cancelado por el equipo: volver a abrir el enlace no lo revive
+        if (order.status === 'cancelled' && sameTransaction && order.wompiStatus === 'APPROVED') return null
+        // El equipo ya lo está preparando o ya salió: no retrocede a "pagado"
+        const inProgress = ['shipped', 'delivered'].includes(order.status) || (order.status === 'processing' && order.paymentMethod !== 'cod')
+        return inProgress ? order.status : 'paid'
+    }
+    if (wompiStatus === 'VOIDED' && sameTransaction && !['shipped', 'delivered'].includes(order.status)) return 'cancelled'
+    // Un intento rechazado o pendiente no afecta un pedido que ya está confirmado
+    if (!isOpen) return null
+    if (['DECLINED', 'VOIDED', 'ERROR'].includes(wompiStatus)) return 'cancelled'
+    return wompiStatus === 'PENDING' ? 'pending' : null
+}
+
+/** Cancela los borradores pendientes del mismo cliente (últimas 24 h) cuando ya confirmó un pedido. */
+export async function cancelOrphanOrders(order: any): Promise<void> {
+    const canonicalId = String(order._id).replace(/^drafts\./, '')
+    const customerEmail = (order.email || order.shippingAddress?.email || '').trim().toLowerCase()
+    const customerPhone = (order.shippingAddress?.phone || '').replace(/\D/g, '')
+    if (!customerEmail && !customerPhone) return
+    try {
+        const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+        const orphanOrders = await sanityClient.fetch(
+            `*[_type == "order" && status == "pending" && _id != $canonicalId && !(_id in path("drafts.**")) && _createdAt > $oneDayAgo && (
+                (defined(email) && lower(email) == $customerEmail) ||
+                (defined(shippingAddress.email) && lower(shippingAddress.email) == $customerEmail) ||
+                (defined(shippingAddress.phone) && shippingAddress.phone match $customerPhone)
+            )]{ _id, orderNumber }`,
+            { canonicalId, customerEmail, customerPhone, oneDayAgo }
+        )
+        for (const orphan of orphanOrders) {
+            console.log(`[Orders] Auto-cancelling older orphan draft order ${orphan._id} (#${orphan.orderNumber}) because order #${order.orderNumber || canonicalId} was confirmed`)
+            await sanityClient.patch(orphan._id).set({
+                status: 'cancelled',
+                abandonedSkipReason: `Completado en pedido #${order.orderNumber || canonicalId}`,
+                abandonedEmailSent: true,
+                abandonedSmsSent: true
+            }).commit().catch(console.error)
+            await sanityClient.delete(`drafts.${orphan._id}`).catch(() => {})
+        }
+    } catch (orphanErr) {
+        console.warn('[Orders] Warning auto-cancelling older orphan drafts:', orphanErr)
+    }
+}
+
 /**
  * Synchronizes Wompi Transaction data into the matching Sanity order
  */
@@ -171,20 +219,19 @@ export async function syncWompiTransactionToOrder(transaction: any) {
 
         console.log(`[Wompi Sync] Found order ${existingOrder._id} (No. ${existingOrder.orderNumber}), current status: ${existingOrder.status}`)
 
-        // Map Wompi Status to Sanity Order Status
-        let targetStatus = existingOrder.status
-        let shouldSendEmail = false
-
-        if (wompiStatus === 'APPROVED') {
-            targetStatus = 'paid'
-            if (existingOrder.status !== 'paid' && existingOrder.status !== 'processing') {
-                shouldSendEmail = true
+        const targetStatus = nextOrderStatus(existingOrder, transactionId, wompiStatus)
+        if (!targetStatus) {
+            console.log(`[Wompi Sync] Order ${existingOrder._id} stays "${existingOrder.status}" (Wompi: ${wompiStatus})`)
+            return {
+                success: true,
+                orderId: existingOrder._id,
+                orderNumber: existingOrder.orderNumber,
+                status: existingOrder.status,
+                wompiStatus,
             }
-        } else if (wompiStatus === 'DECLINED' || wompiStatus === 'VOIDED' || wompiStatus === 'ERROR') {
-            targetStatus = 'cancelled'
-        } else if (wompiStatus === 'PENDING') {
-            targetStatus = 'pending'
         }
+        const isPaid = wompiStatus === 'APPROVED'
+        const isNewPayment = isPaid && ['pending', 'cancelled'].includes(existingOrder.status || 'pending')
 
         // Build update patch
         const patchData: Record<string, any> = {
@@ -194,7 +241,7 @@ export async function syncWompiTransactionToOrder(transaction: any) {
             wompiPaymentMethodType: paymentMethodType || existingOrder.wompiPaymentMethodType,
         }
 
-        if (wompiStatus === 'APPROVED') {
+        if (isPaid) {
             patchData.paymentDate = finalizedAt
         }
 
@@ -211,40 +258,11 @@ export async function syncWompiTransactionToOrder(transaction: any) {
         } catch (e) {}
 
         // If order was approved, auto-cancel any previous pending draft orders of this customer from last 24h
-        if (targetStatus === 'paid') {
-            const customerEmail = (existingOrder.email || existingOrder.shippingAddress?.email || '').trim().toLowerCase()
-            const customerPhone = (existingOrder.shippingAddress?.phone || '').replace(/\D/g, '')
-            if (customerEmail || customerPhone) {
-                try {
-                    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-                    const orphanOrders = await sanityClient.fetch(
-                        `*[_type == "order" && status == "pending" && _id != $canonicalId && !(_id in path("drafts.**")) && _createdAt > $oneDayAgo && (
-                            (defined(email) && lower(email) == $customerEmail) ||
-                            (defined(shippingAddress.email) && lower(shippingAddress.email) == $customerEmail) ||
-                            (defined(shippingAddress.phone) && shippingAddress.phone match $customerPhone)
-                        )]{ _id, orderNumber }`,
-                        { canonicalId, customerEmail, customerPhone, oneDayAgo }
-                    )
-                    for (const orphan of orphanOrders) {
-                        const orphanCanonicalId = orphan._id.replace(/^drafts\./, '')
-                        console.log(`[Wompi Sync] Auto-cancelling older orphan draft order ${orphanCanonicalId} (#${orphan.orderNumber}) because order #${existingOrder.orderNumber || canonicalId} was paid`)
-                        await sanityClient.patch(orphanCanonicalId).set({
-                            status: 'cancelled',
-                            abandonedSkipReason: `Completado en pedido #${existingOrder.orderNumber || canonicalId}`,
-                            abandonedEmailSent: true,
-                            abandonedSmsSent: true
-                        }).commit().catch(console.error)
-                        await sanityClient.delete(`drafts.${orphanCanonicalId}`).catch(() => {})
-                    }
-                } catch (orphanErr) {
-                    console.warn('[Wompi Sync] Warning auto-cancelling older orphan drafts:', orphanErr)
-                }
-            }
-        }
+        if (isPaid) await cancelOrphanOrders(existingOrder)
 
         // If newly approved, trigger confirmation email and metrics (una sola vez: la página de
         // confirmación y el webhook pueden llegar a la vez; reserva la marca del pedido)
-        if (shouldSendEmail && (await claimOrderFlag(canonicalId, 'confirmationEmailSent'))) {
+        if (isNewPayment && (await claimOrderFlag(canonicalId, 'confirmationEmailSent'))) {
             try {
                 const emailOrder = {
                     id: existingOrder.orderNumber || existingOrder._id,
@@ -292,6 +310,16 @@ export async function syncWompiTransactionToOrder(transaction: any) {
                 await releaseOrderFlag(canonicalId, 'confirmationEmailSent')
             }
 
+            // Correo del obsequio de la promoción, junto con la confirmación de compra
+            const giftName = existingOrder.obsequio?.product?.title
+            const giftEmail = existingOrder.email || existingOrder.shippingAddress?.email
+            if (giftName && giftEmail) {
+                await sendGiftEmail(
+                    { email: giftEmail, name: existingOrder.shippingAddress?.fullName?.split(' ')[0] || 'Cliente' },
+                    { productName: giftName, quantity: existingOrder.obsequio.quantity, orderId: existingOrder.orderNumber || existingOrder._id }
+                ).catch((giftErr) => console.error('[Wompi Sync] Error sending gift email:', giftErr))
+            }
+
             // Track purchase in daily metrics
             try {
                 const dateString = new Date().toISOString().split('T')[0]
@@ -306,7 +334,7 @@ export async function syncWompiTransactionToOrder(transaction: any) {
 
         // Trigger WhatsApp confirmation notification if order is paid and not yet sent
         // Descuento de inventario al aprobarse el pago (una sola vez por pedido)
-        if (targetStatus === 'paid' && !existingOrder.inventoryDeducted) {
+        if (isPaid && !existingOrder.inventoryDeducted) {
             try {
                 const { deductInventoryOnce } = await import('@/lib/inventory')
                 await deductInventoryOnce(canonicalId)
@@ -316,7 +344,7 @@ export async function syncWompiTransactionToOrder(transaction: any) {
         }
 
         // Compra en GA4 desde el servidor (una sola vez por pedido)
-        if (targetStatus === 'paid') {
+        if (isPaid) {
             try {
                 const { sendGA4PurchaseOnce } = await import('@/lib/ga4')
                 await sendGA4PurchaseOnce(canonicalId)
@@ -326,7 +354,7 @@ export async function syncWompiTransactionToOrder(transaction: any) {
         }
 
         // Conversión de compra para OpenAI Ads (una sola vez por pedido)
-        if (targetStatus === 'paid') {
+        if (isPaid) {
             try {
                 const { sendOpenAIConversionOnce } = await import('@/lib/openai-ads')
                 await sendOpenAIConversionOnce(canonicalId)
@@ -336,7 +364,7 @@ export async function syncWompiTransactionToOrder(transaction: any) {
         }
 
         // Envío único: si la página de confirmación ya lo mandó, aquí no se repite
-        if (targetStatus === 'paid' && !existingOrder.whatsappConfirmationSent) {
+        if (isPaid && !existingOrder.whatsappConfirmationSent) {
             try {
                 const { sendOrderWhatsAppOnce } = await import('@/lib/whatsapp/order-notifications')
                 await sendOrderWhatsAppOnce(canonicalId, 'confirmation')

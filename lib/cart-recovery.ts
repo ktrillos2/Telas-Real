@@ -2,6 +2,7 @@ import { createHmac } from "crypto"
 import { createClient } from "next-sanity"
 import { apiVersion, dataset, projectId } from "@/sanity/env"
 import { sendWhatsAppNotification } from "@/lib/whatsapp/service"
+import { isKtWhatsAppEnabled, sendKtTemplate } from "@/lib/whatsapp/kt"
 import { sendLabsMobileSms } from "@/lib/labsmobile"
 import { sendAbandonedCartEmail } from "@/lib/email-notifications"
 import { isUnitProduct } from "@/lib/utils"
@@ -149,6 +150,14 @@ export function ecommerceChatLink(phone: string, orderNumber?: string, coupon?: 
   return `https://wa.me/${normalizePhone(phone)}?text=${encodeURIComponent(parts.join(" "))}`
 }
 
+/** Recordatorio por el bot oficial: el texto es el de la plantilla aprobada por Meta, no el del admin. */
+function sendRecoveryTemplate(phone: string, order: any, step: RecoveryStep, v: Record<string, string>) {
+  const message = { phone, reference: `${order.orderNumber || order._id}-r${step}` }
+  return v.cupon
+    ? sendKtTemplate({ ...message, template: "telasreal_carrito_descuento", values: [v.nombre, v.descuento, v.cupon, v.link] })
+    : sendKtTemplate({ ...message, template: "telasreal_carrito_recordatorio", values: [v.nombre, v.total, v.link] })
+}
+
 export async function sendRecovery(order: any, step: RecoveryStep, settings: RecoverySettings) {
   const withIncentive = step === 2 || settings.incentiveOn === "both"
   const coupon = withIncentive ? await ensureRecoveryCoupon(order, settings) : undefined
@@ -174,7 +183,10 @@ export async function sendRecovery(order: any, step: RecoveryStep, settings: Rec
       // Si el texto del admin no trae {whatsapp}, se agrega al final: las dudas y el cupón llegan al número de e-commerce
       const withChat = template.includes("{whatsapp}") ? template : `${template}\n\n¿Dudas o prefieres comprar por chat? Escríbenos al WhatsApp de e-commerce 👉 {whatsapp}`
       const text = renderTemplate(withChat, vars("whatsapp"))
-      const wa = await sendWhatsAppNotification({ phone, customMessage: text }).catch(() => ({ success: false }))
+      const wa = await (isKtWhatsAppEnabled()
+        ? sendRecoveryTemplate(phone, order, step, vars("whatsapp"))
+        : sendWhatsAppNotification({ phone, customMessage: text })
+      ).catch(() => ({ success: false }))
       result.whatsapp = !!wa?.success
     }
     if (!result.whatsapp && settings.channel !== "whatsapp") {
