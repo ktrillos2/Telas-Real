@@ -16,7 +16,9 @@ import { sendOrderWhatsAppOnce, type OrderWhatsAppKind } from "@/lib/whatsapp/or
 import { deductInventoryOnce } from "@/lib/inventory";
 import { claimOrderFlag, releaseOrderFlag } from "@/lib/order-flags";
 import { sendOpenAIConversionOnce } from "@/lib/openai-ads";
-import { readGaIdentity, sendGA4PurchaseOnce, sendGA4RefundOnce, isGA4ServerPurchaseEnabled } from "@/lib/ga4";
+import { readGaIdentity, sendGA4PurchaseOnce, isGA4ServerPurchaseEnabled } from "@/lib/ga4";
+import { isValidOrderAccessToken } from "@/lib/order-link";
+import { cancelOrphanOrders, fetchWompiTransaction, syncWompiTransactionToOrder } from "@/lib/wompi-sync";
 
 const client = createClient({
     projectId,
@@ -641,215 +643,44 @@ export async function createOrder(
     }
 }
 
+const EMPTY_FORM = { firstName: '', lastName: '', email: '', phone: '', address: '', city: '', region: '', documentId: '' };
+
+/**
+ * Sincroniza el estado del pedido desde el checkout y la página de confirmación.
+ *
+ * Es una acción pública (cualquiera puede llamarla), así que lo que diga el navegador nunca decide el estado:
+ *  - Wompi: se consulta la transacción en Wompi y se aplica lo que Wompi responda al pedido de su referencia.
+ *  - Contraentrega: el pedido ya nace "processing"; aquí solo se envían los avisos que falten.
+ * "Enviado" y "Entregado" los pone el equipo en el admin.
+ */
 export async function updateOrderStatus(
-    orderId: string, 
-    status: string, 
-    wompiDetails?: { 
-        transactionId?: string; 
-        wompiStatus?: string; 
-        paymentMethodType?: string; 
-        paymentDate?: string;
-    }
-) {
+    orderId: string,
+    status: string,
+    wompiDetails?: { transactionId?: string }
+): Promise<{ success: boolean; error?: string }> {
     try {
+        if (status !== 'processing') {
+            const transaction = await fetchWompiTransaction(String(wompiDetails?.transactionId || '').trim());
+            if (!transaction) return { success: false, error: "Payment not verified" };
+            const { success, error } = await syncWompiTransactionToOrder(transaction);
+            return { success, error };
+        }
+
         const cleanOrderId = String(orderId || '').trim();
-        const numericMatch = cleanOrderId.match(/\d+/);
-        const numericRef = numericMatch ? numericMatch[0] : '';
-
-        const existingOrder: any = await client.fetch(`*[_type == "order" && (
-            _id == $cleanOrderId || 
-            orderNumber == $cleanOrderId || 
-            orderNumber == $numericRef ||
-            wompiTransactionId == $cleanOrderId
-        )][0]{
-            ...,
-            obsequio {
-                quantity,
-                product->{
-                    title
-                }
-            }
-        }`, { cleanOrderId, numericRef });
-
-        if (!existingOrder) {
+        const numericRef = cleanOrderId.match(/\d+/)?.[0] || '';
+        const order: any = await client.fetch(
+            `*[_type == "order" && !(_id in path("drafts.**")) && (_id == $cleanOrderId || orderNumber == $cleanOrderId || orderNumber == $numericRef)][0]`,
+            { cleanOrderId, numericRef }
+        );
+        if (!order) {
             console.error(`[updateOrderStatus] Order not found for id: ${orderId}`);
             return { success: false, error: "Order not found" };
         }
+        if (order.paymentMethod !== 'cod' || order.status !== 'processing') return { success: true };
 
-        const isStatusChange = existingOrder.status !== status;
-
-        // Build complete patch data including Wompi fields
-        const patchData: Record<string, any> = {
-            status: status
-        };
-
-        if (wompiDetails?.transactionId) {
-            patchData.wompiTransactionId = wompiDetails.transactionId;
-        }
-        if (wompiDetails?.wompiStatus) {
-            patchData.wompiStatus = wompiDetails.wompiStatus;
-        } else if (status === 'paid' && !existingOrder.wompiStatus) {
-            patchData.wompiStatus = 'APPROVED';
-        }
-
-        if (wompiDetails?.paymentMethodType) {
-            patchData.wompiPaymentMethodType = wompiDetails.paymentMethodType;
-        }
-        if (status === 'paid' && !existingOrder.paymentDate) {
-            patchData.paymentDate = wompiDetails?.paymentDate || new Date().toISOString();
-        }
-
-        const canonicalId = existingOrder._id.replace(/^drafts\./, '');
-
-        // Commit updates to Sanity canonical document
-        await client.patch(canonicalId).set(patchData).commit();
-
-        // Pedido cancelado que ya se había contado como compra en GA4: se registra el reembolso
-        if (status === 'cancelled' && existingOrder.ga4PurchaseSent) {
-            after(() => sendGA4RefundOnce(canonicalId).catch((e) => console.warn('[order] Error enviando reembolso a GA4:', e)));
-        }
-
-        // Delete draft twin if exists
-        try {
-            await client.delete(`drafts.${canonicalId}`).catch(() => {});
-        } catch (e) {}
-
-        // Auto-cancel any older orphan draft orders if status became 'paid' or 'processing'
-        if (status === 'paid' || status === 'processing') {
-            const customerEmail = (existingOrder.email || existingOrder.shippingAddress?.email || '').trim().toLowerCase();
-            const customerPhone = (existingOrder.shippingAddress?.phone || '').replace(/\D/g, '');
-            if (customerEmail || customerPhone) {
-                try {
-                    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-                    const orphanOrders = await client.fetch(
-                        `*[_type == "order" && status == "pending" && _id != $canonicalId && !(_id in path("drafts.**")) && _createdAt > $oneDayAgo && (
-                            (defined(email) && lower(email) == $customerEmail) ||
-                            (defined(shippingAddress.email) && lower(shippingAddress.email) == $customerEmail) ||
-                            (defined(shippingAddress.phone) && shippingAddress.phone match $customerPhone)
-                        )]{ _id, orderNumber }`,
-                        { canonicalId, customerEmail, customerPhone, oneDayAgo }
-                    );
-                    for (const orphan of orphanOrders) {
-                        const orphanCanonicalId = orphan._id.replace(/^drafts\./, '');
-                        console.log(`[updateOrderStatus] Auto-cancelling older orphan draft order ${orphanCanonicalId} (#${orphan.orderNumber}) because order #${existingOrder.orderNumber || canonicalId} is ${status}`);
-                        await client.patch(orphanCanonicalId).set({
-                            status: 'cancelled',
-                            abandonedSkipReason: `Completado en pedido #${existingOrder.orderNumber || canonicalId}`,
-                            abandonedEmailSent: true,
-                            abandonedSmsSent: true
-                        }).commit().catch(console.error);
-                        await client.delete(`drafts.${orphanCanonicalId}`).catch(() => {});
-                    }
-                } catch (orphanErr) {
-                    console.warn('[updateOrderStatus] Warning auto-cancelling older orphan drafts:', orphanErr);
-                }
-            }
-        }
-
-        // If status didn't change and wasn't newly paid, check if WhatsApp was pending before skipping
-        if (!isStatusChange && (existingOrder.status === 'paid' || existingOrder.status === 'processing')) {
-            if (!existingOrder.whatsappConfirmationSent) {
-                queueOrderWhatsApp(canonicalId, 'confirmation');
-            }
-            if (!existingOrder.inventoryDeducted) {
-                queueInventoryDeduction(canonicalId);
-            }
-            console.log(`Order ${orderId} status already ${status}. Patched metadata and skipping duplicate email.`);
-            return { success: true };
-        }
-
-        // If status is 'paid' or 'processing', send email
-        if (status === 'processing' || status === 'paid') {
-            // Use the already fetched order
-            const order = existingOrder;
-
-            if (order) {
-                const emailOrder = {
-                    id: order.orderNumber || order._id,
-                    orderNumber: order.orderNumber,
-                    number: order.orderNumber,
-                    date_created: order.date,
-                    total: order.total,
-                    payment_method: order.paymentMethod || 'wompi',
-                    payment_method_title: order.paymentMethod === 'cod' ? ((order.deliveryMethod === 'pickup' || order.shippingProvider === 'pickup') ? 'Pago en Tienda' : 'Contraentrega') : 'Wompi',
-                    deliveryMethod: order.deliveryMethod || (order.shippingProvider === 'pickup' ? 'pickup' : 'shipping'),
-                    carrier: order.carrier,
-                    shippingCost: order.shippingCost,
-                    documentId: order.shippingAddress?.documentId || order.documentId || '',
-                    shippingAddress: order.shippingAddress,
-                    billing: {
-                        first_name: order.shippingAddress?.fullName?.split(' ')[0] || "Cliente",
-                        last_name: order.shippingAddress?.fullName?.split(' ').slice(1).join(' ') || "",
-                        email: order.email || order.shippingAddress?.email, // Prefer root email
-                        phone: order.shippingAddress?.phone,
-                        documentId: order.shippingAddress?.documentId || order.documentId || '',
-                        document_id: order.shippingAddress?.documentId || order.documentId || '',
-                        address_1: order.shippingAddress?.address,
-                        city: order.shippingAddress?.city,
-                        state: order.shippingAddress?.department || "CO",
-                        country: 'CO'
-                    },
-                    line_items: order.items?.map((item: any) => ({
-                        name: item.name,
-                        quantity: item.quantity,
-                        price: item.price,
-                        total: (item.price * item.quantity).toString(),
-                        image: item.image,
-                        productSlug: item.productSlug
-                    })) || []
-                };
-
-                // Correo de compra confirmada UNA sola vez: el webhook de Wompi, la verificación del
-                // checkout y la página de confirmación llegan casi a la vez y cada uno lo enviaba
-                const emailClaimed = emailOrder.billing.email ? await claimOrderFlag(canonicalId, 'confirmationEmailSent') : null;
-                if (emailClaimed) {
-                    try {
-                        const { sendOrderEmail } = await import("@/lib/email-notifications");
-                        const emailResult: any = await sendOrderEmail(emailOrder as any, 'processing'); // Use 'processing' template for now as 'paid' might not exist
-                        if (!emailResult?.success) await releaseOrderFlag(canonicalId, 'confirmationEmailSent');
-                    } catch (emailErr) {
-                        console.error("Failed to send paid email:", emailErr);
-                        await releaseOrderFlag(canonicalId, 'confirmationEmailSent');
-                    }
-                    
-                    // Send Gift Email if applicable
-                    if (order.obsequio && order.obsequio.product && order.obsequio.product.title) {
-                        try {
-                            const { sendGiftEmail } = await import("@/lib/email-notifications");
-                            await sendGiftEmail(
-                                { email: emailOrder.billing.email, name: emailOrder.billing.first_name },
-                                { 
-                                    productName: order.obsequio.product.title,
-                                    quantity: order.obsequio.quantity,
-                                    orderId: emailOrder.id
-                                }
-                            );
-                        } catch (err) {
-                            console.error("Failed to send gift email:", err);
-                        }
-                    }
-                }
-
-                // 2. Confirmación de compra por WhatsApp y descuento de inventario (cada uno una sola vez)
-                if (!order.whatsappConfirmationSent) {
-                    queueOrderWhatsApp(canonicalId, 'confirmation');
-                }
-                if (!order.inventoryDeducted) {
-                    queueInventoryDeduction(canonicalId);
-                }
-            }
-        }
-
-        // Si el estado cambia a 'shipped' (Enviado), notificar despacho por WhatsApp
-        if (status === 'shipped') {
-            queueOrderWhatsApp(canonicalId, 'dispatch');
-        }
-
-        // Si el estado cambia a 'delivered' (Entregado / Completado), enviar agradecimiento y encuesta
-        if (status === 'delivered') {
-            queueOrderWhatsApp(canonicalId, 'survey');
-        }
-
+        await cancelOrphanOrders(order);
+        if (!order.whatsappConfirmationSent) queueOrderWhatsApp(order._id, 'confirmation');
+        if (!order.inventoryDeducted) queueInventoryDeduction(order._id);
         return { success: true };
     } catch (error) {
         console.error("Error updating order status:", error);
@@ -857,57 +688,85 @@ export async function updateOrderStatus(
     }
 }
 
-export async function getOrderDetails(orderId: string) {
+/**
+ * Datos del pedido para la página de confirmación. Los números de pedido son consecutivos: el nombre, la dirección,
+ * el documento y el correo solo se entregan a quien demuestra que el pedido es suyo (enlace firmado que recibe por
+ * WhatsApp, transacción con la que pagó o sesión iniciada). Los demás solo ven el estado y los productos.
+ */
+export async function getOrderDetails(orderId: string, proof: { token?: string | null; transactionId?: string | null } = {}) {
     try {
         const cleanOrderId = String(orderId || '').trim().replace(/^drafts\./, '');
         const numericMatch = cleanOrderId.match(/\d+/);
         const numericRef = numericMatch ? numericMatch[0] : '';
 
         const order: any = await client.fetch(`*[_type == "order" && !(_id in path("drafts.**")) && (
-            _id == $cleanOrderId || 
-            orderNumber == $cleanOrderId || 
+            _id == $cleanOrderId ||
+            orderNumber == $cleanOrderId ||
             orderNumber == $numericRef ||
             wompiTransactionId == $cleanOrderId
         )][0]`, { cleanOrderId, numericRef });
 
         if (!order) return null;
 
-        // Map to Confirmation Page expected structure
-        return {
+        const deliveryMethod = order.deliveryMethod || (order.shippingProvider === 'pickup' ? 'pickup' : 'shipping');
+        const reference = String(order.orderNumber || order._id);
+        const details = {
             _id: order._id,
-            orderNumber: order.orderNumber ? String(order.orderNumber) : String(order._id),
-            reference: order.orderNumber ? String(order.orderNumber) : String(order._id),
-            email: order.email || order.shippingAddress?.email || '',
+            orderNumber: reference,
+            reference,
             status: order.status,
             total: order.total,
             totalPrice: order.total,
             ga4Server: order.ga4Server === true,
             items: order.items || [],
-            shippingAddress: order.shippingAddress,
-            deliveryMethod: order.deliveryMethod || (order.shippingProvider === 'pickup' ? 'pickup' : 'shipping'),
+            deliveryMethod,
             shippingProvider: order.shippingProvider,
             carrier: order.carrier,
             shippingCost: order.shippingCost,
-            notes: order.notes,
-            wompiTransactionId: order.wompiTransactionId,
             wompiStatus: order.wompiStatus,
             paymentMethod: order.paymentMethod,
+        };
+
+        if (!(await isOrderOwner(order, cleanOrderId, proof))) {
+            return { ...details, email: '', shippingAddress: undefined, notes: undefined, formData: { ...EMPTY_FORM, deliveryMethod } };
+        }
+
+        const address = order.shippingAddress || {};
+        const [firstName = '', ...lastNames] = String(address.fullName || '').split(' ');
+        const email = order.email || address.email || '';
+        return {
+            ...details,
+            email,
+            shippingAddress: order.shippingAddress,
+            notes: order.notes,
             formData: {
-                firstName: order.shippingAddress?.fullName?.split(' ')[0] || '',
-                lastName: order.shippingAddress?.fullName?.split(' ').slice(1).join(' ') || '',
-                email: order.email || order.shippingAddress?.email || '',
-                phone: order.shippingAddress?.phone || '',
-                address: order.shippingAddress?.address || '',
-                city: order.shippingAddress?.city || '',
-                region: order.shippingAddress?.department || '',
-                documentId: order.shippingAddress?.documentId || '',
-                deliveryMethod: order.deliveryMethod || (order.shippingProvider === 'pickup' ? 'pickup' : 'shipping'),
-            }
+                firstName,
+                lastName: lastNames.join(' '),
+                email,
+                phone: address.phone || '',
+                address: address.address || '',
+                city: address.city || '',
+                region: address.department || '',
+                documentId: address.documentId || '',
+                deliveryMethod,
+            },
         };
     } catch (error) {
         console.error('Error fetching order details:', error);
         return null;
     }
+}
+
+async function isOrderOwner(order: any, requestedId: string, proof: { token?: string | null; transactionId?: string | null }): Promise<boolean> {
+    if (isValidOrderAccessToken(order._id, proof?.token)) return true;
+
+    const paidWith = String(order.wompiTransactionId || '');
+    if (paidWith && (paidWith === requestedId || paidWith === String(proof?.transactionId || ''))) return true;
+
+    const user: any = (await getServerSession(authOptions).catch(() => null))?.user;
+    const email = String(user?.email || '').trim().toLowerCase();
+    if (!email) return false;
+    return order.user?._ref === user.id || email === String(order.email || order.shippingAddress?.email || '').trim().toLowerCase();
 }
 
 /**

@@ -1,5 +1,12 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-22 — Avisos por el WhatsApp oficial y pedidos más seguros
+- **WhatsApp:** con `KT_WHATSAPP_KEY` los avisos de pedido, la encuesta y los carritos abandonados salen por el número oficial (API de Meta, panel de K&T) con plantillas aprobadas, y no por el bot de Railway. Sin la llave todo sigue igual. Detalle en `docs/WHATSAPP_BOT.md`.
+- **Rastreo:** el enlace corresponde a la transportadora del pedido (`lib/tracking.ts`); antes siempre era el de Coordinadora.
+- **Datos privados:** `/api/sanity` consulta con el token del servidor y solo acepta consultas de tipos públicos (`lib/sanity-public-query.ts`). Con esto el dataset de Sanity puede pasar a privado sin afectar la web. Si una página nueva consulta otro tipo desde el navegador, se agrega en ese archivo.
+- **Página del pedido:** los datos de entrega solo se muestran con el enlace firmado (`lib/order-link.ts`), la transacción del pago o la sesión del cliente.
+- **Pagos:** el estado del pedido sale siempre de lo que responde Wompi; un pedido enviado o entregado no retrocede; solo se firma el total guardado del pedido; `/api/wompi/signature` devuelve únicamente la firma.
+
 ## 2026-12-19 — Formulario B2B → Google Sheet
 - Cada solicitud de la página Empresas (B2B) se copia como fila en el Sheet «Solicitudes B2B» (pestaña Solicitudes: fecha, nombre, correo, teléfono, ciudad, productos de interés, volumen y necesidad). Va en paralelo con el guardado en Sanity y el correo; si el Sheet falla, la solicitud sigue (`sendToSheet` en `app/api/b2b/route.ts`).
 - El script del Sheet está en `docs/google-sheet-b2b.gs`. Se activa con `B2B_SHEET_WEBHOOK_URL` y `B2B_SHEET_SECRET` en Vercel (la misma clave va en el script).

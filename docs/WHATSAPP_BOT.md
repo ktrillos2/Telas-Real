@@ -1,4 +1,34 @@
-# Bot de WhatsApp — diagnóstico y migración a Baileys
+# WhatsApp de Telas Real
+
+## Bot oficial (API de Meta, panel de K&T) — diciembre 2026
+
+Los avisos al cliente salen por el número oficial de Telas Real con plantillas aprobadas por Meta (`lib/whatsapp/kt.ts`).
+**Se activa con `KT_WHATSAPP_KEY` en Vercel.** Con la llave, todo sale por aquí y nada por el bot anterior (sin mensajes dobles); sin ella, sigue el bot de Railway.
+
+| Momento | Plantilla | Variables |
+|---|---|---|
+| Pago aprobado | `telasreal_pago_recibido` | nombre, pedido, total, enlace |
+| Contraentrega | `telasreal_pedido_contraentrega` | nombre, pedido, total, enlace |
+| Pedido en proceso que no figura pagado en línea (WhatsApp) | `telasreal_pedido_confirmado` | nombre, pedido, total, enlace |
+| Enviado con guía | `telasreal_pedido_enviado` | nombre, pedido, transportadora, guía, enlace de rastreo |
+| Enviado sin guía o con transportadora sin página de rastreo conocida | `telasreal_pedido_en_camino` | nombre, pedido |
+| Listo para recoger en tienda | `telasreal_pedido_listo_recoger` | nombre, pedido |
+| Entregado | `telasreal_calificar_pedido` (encuesta 1 a 5) | nombre, pedido |
+| Carrito abandonado sin / con cupón | `telasreal_carrito_recordatorio` / `telasreal_carrito_descuento` | nombre, total, enlace / nombre, descuento, cupón, enlace |
+
+Activación:
+1. En el panel de K&T: Telas Real → Configurar → «Conexión con la tienda» → crear la llave.
+2. En Vercel (Production): `KT_WHATSAPP_KEY` con esa llave, y volver a desplegar.
+3. En el panel, dirección del aviso `https://www.telasreal.com/api/whatsapp/survey` y, como secreto, la misma llave: así las calificaciones quedan en el pedido.
+4. Probar con «Enviar mensaje de prueba» en `/admin/whatsapp`. Después se puede apagar el servicio de Railway.
+
+- El momento de cada aviso, el horario y los reintentos no cambian (ver «Automatizaciones»). El panel además envía cada plantilla una sola vez por pedido.
+- El texto es el de la plantilla: los «Mensajes automáticos» de Sanity solo aplican al bot anterior.
+- Para volver al bot anterior: borrar `KT_WHATSAPP_KEY` y volver a desplegar.
+
+---
+
+# Bot anterior — diagnóstico y migración a Baileys
 
 ## Problema reportado
 

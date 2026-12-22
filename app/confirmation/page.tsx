@@ -23,8 +23,9 @@ function ConfirmationContent() {
     const searchParams = useSearchParams()
     // Línea de atención para dudas de pedidos (fija; no usa el número de ventas configurado en Sanity)
     const whatsappNumber = "573159021516"
-    const env = searchParams.get("env")
     const transactionId = searchParams.get("id")
+    // Firma del enlace que recibe el cliente: permite ver los datos de entrega de su pedido
+    const accessToken = searchParams.get("t")
     
     const paymentMethodParam = searchParams.get("payment_method") || searchParams.get("payment")
     const isCod = paymentMethodParam === "cod" || searchParams.get("status") === "PROCESSING"
@@ -62,7 +63,6 @@ function ConfirmationContent() {
             const params = new URLSearchParams()
             if (transactionId) params.append("id", transactionId)
             if (orderIdParam) params.append("orderId", orderIdParam)
-            if (env) params.append("env", env)
 
             const res = await fetch(`/api/wompi/verify?${params.toString()}`)
             const data = await res.json()
@@ -92,7 +92,7 @@ function ConfirmationContent() {
                 setIsPolling(false)
             }
         }
-    }, [transactionId, orderIdParam, env, clearCart, isCod])
+    }, [transactionId, orderIdParam, clearCart, isCod])
 
     // Initial Verification on Mount
     useEffect(() => {
@@ -144,7 +144,7 @@ function ConfirmationContent() {
             }
             
             if (orderIdParam) {
-                const fetchedOrder = await getOrderDetails(orderIdParam)
+                const fetchedOrder = await getOrderDetails(orderIdParam, { token: accessToken, transactionId })
                 if (fetchedOrder) {
                     setOrderData((prev: any) => ({
                         ...prev,
@@ -177,7 +177,7 @@ function ConfirmationContent() {
             }
         }
         fetchEvent()
-    }, [orderIdParam])
+    }, [orderIdParam, accessToken, transactionId])
 
     // Sync status if approved, processing, or explicitly declined
     useEffect(() => {
@@ -192,17 +192,9 @@ function ConfirmationContent() {
                 if (isCod || status === 'PROCESSING') {
                     await updateOrderStatus(id, 'processing').catch(console.error)
                 } else if (status === 'APPROVED') {
-                    const wompiDetails = {
-                        transactionId: transactionId || undefined,
-                        wompiStatus: status,
-                        paymentDate: new Date().toISOString()
-                    }
-                    await updateOrderStatus(id, 'paid', wompiDetails).catch(console.error)
+                    await updateOrderStatus(id, 'paid', { transactionId: transactionId || undefined }).catch(console.error)
                 } else if (status === 'DECLINED' || status === 'VOIDED') {
-                    await updateOrderStatus(id, 'cancelled', {
-                        transactionId: transactionId || undefined,
-                        wompiStatus: status
-                    }).catch(console.error)
+                    await updateOrderStatus(id, 'cancelled', { transactionId: transactionId || undefined }).catch(console.error)
                 }
             }
         }

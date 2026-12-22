@@ -170,6 +170,9 @@ importers:
       googleapis:
         specifier: ^171.4.0
         version: 171.4.0
+      groq-js:
+        specifier: 1.26.0
+        version: 1.26.0
       input-otp:
         specifier: 1.4.1
         version: 1.4.1(react-dom@19.0.0-rc-66855b96-20241106(react@19.0.0-rc-66855b96-20241106))(react@19.0.0-rc-66855b96-20241106)

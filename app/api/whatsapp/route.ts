@@ -3,7 +3,7 @@ import {
   getWhatsAppStatus,
   getWhatsAppQr,
   testWhatsAppTemplate,
-  sendWhatsAppNotification,
+  sendWhatsAppPing,
   disconnectWhatsApp
 } from '@/lib/whatsapp/service';
 import { isAdminPasswordConfigured, isAdminRequest } from '@/lib/whatsapp/admin-auth';
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
 
     // Mensaje de prueba al número fijo del servidor: solo se informa si salió o no
     if (action === 'ping') {
-      const result: any = await sendWhatsAppNotification({ phone: PING_PHONE, customMessage: PING_MESSAGE });
+      const result: any = await sendWhatsAppPing(PING_PHONE, PING_MESSAGE);
       return NextResponse.json(
         result?.success
           ? { success: true }

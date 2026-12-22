@@ -6,6 +6,8 @@ import Link from 'next/link';
 interface BotState {
   status: 'INITIALIZING' | 'QR_READY' | 'AUTHENTICATED' | 'CONNECTED' | 'DISCONNECTED' | 'UNREACHABLE';
   isTestMode?: boolean;
+  /** Los mensajes salen por el bot oficial de Meta: no hay QR ni sesión que desconectar */
+  isOfficialApi?: boolean;
   connectedInfo?: {
     user?: string;
     name?: string;
@@ -78,7 +80,7 @@ function WhatsAppPanel({ onUnauthorized, onLogout }: { onUnauthorized: () => voi
     fetchStatus();
 
     // Si ya está conectado con usuario confirmado y no está refrescando, NO hacer polling automático
-    const isActuallyConnected = botState?.status === 'CONNECTED' && Boolean(botState?.connectedInfo?.user);
+    const isActuallyConnected = botState?.status === 'CONNECTED' && Boolean(botState?.isOfficialApi || botState?.connectedInfo?.user);
     if (isActuallyConnected && !refreshing) {
       return;
     }
@@ -106,7 +108,7 @@ function WhatsAppPanel({ onUnauthorized, onLogout }: { onUnauthorized: () => voi
       window.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('focus', onVisibilityChange);
     };
-  }, [fetchStatus, refreshing, botState?.status, botState?.connectedInfo?.user]);
+  }, [fetchStatus, refreshing, botState?.status, botState?.isOfficialApi, botState?.connectedInfo?.user]);
 
   // Temporizador de cuenta regresiva para el QR en pantalla
   useEffect(() => {
@@ -224,7 +226,7 @@ function WhatsAppPanel({ onUnauthorized, onLogout }: { onUnauthorized: () => voi
     }
   };
 
-  const isConnected = botState?.status === 'CONNECTED' && Boolean(botState?.connectedInfo?.user);
+  const isConnected = botState?.status === 'CONNECTED' && Boolean(botState?.isOfficialApi || botState?.connectedInfo?.user);
   const isAuthenticated = botState?.status === 'AUTHENTICATED' && !botState?.connectedInfo?.user;
   const hasQr = Boolean(botState?.qrData?.dataUrl) && (botState?.status === 'QR_READY' || !isConnected) && !refreshing;
 
@@ -299,8 +301,11 @@ function WhatsAppPanel({ onUnauthorized, onLogout }: { onUnauthorized: () => voi
               <div>
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 mb-2">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                  WhatsApp Conectado y Operativo
+                  {botState?.isOfficialApi ? 'Bot oficial de Meta activado' : 'WhatsApp Conectado y Operativo'}
                 </span>
+                {botState?.isOfficialApi && (
+                  <p className="text-xs text-slate-500">Los avisos salen con las plantillas aprobadas. El historial está en el panel de K&T.</p>
+                )}
                 {botState?.connectedInfo?.user && (
                   <p className="text-sm font-mono font-medium text-slate-700 mt-1">
                     +{botState.connectedInfo.user}
@@ -362,8 +367,8 @@ function WhatsAppPanel({ onUnauthorized, onLogout }: { onUnauthorized: () => voi
                 </button>
               </div>
 
-              {/* Botón de Desconexión */}
-              <div className="w-full pt-2 border-t border-slate-100">
+              {/* Botón de Desconexión (solo el bot anterior tiene una sesión vinculada) */}
+              {!botState?.isOfficialApi && <div className="w-full pt-2 border-t border-slate-100">
                 <button
                   onClick={handleDisconnect}
                   disabled={disconnecting}
@@ -378,7 +383,7 @@ function WhatsAppPanel({ onUnauthorized, onLogout }: { onUnauthorized: () => voi
                     <>🔌 Desconectar sesión de WhatsApp</>
                   )}
                 </button>
-              </div>
+              </div>}
             </div>
           ) : isAuthenticated ? (
             /* Estado Autenticado: QR Escaneado con éxito, sincronizando chats */

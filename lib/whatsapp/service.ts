@@ -1,10 +1,16 @@
 /**
- * Servicio cliente para comunicación entre Next.js y el Bot de WhatsApp Web de Telas Real.
+ * Notificaciones de WhatsApp de Telas Real.
+ *
+ * Con KT_WHATSAPP_KEY salen por el bot oficial de Meta con plantillas aprobadas (lib/whatsapp/kt.ts).
+ * Sin esa llave se usa el bot anterior de WhatsApp Web (Railway). Nunca los dos a la vez.
  */
 
 import { orderReviewLinks, withProductSlugs } from "@/lib/review-links";
 import { getWhatsAppMessages, renderWhatsAppMessage } from '@/lib/whatsapp/messages';
 import { isUnitProduct } from '@/lib/utils';
+import { isKtWhatsAppEnabled, sendKtTemplate } from '@/lib/whatsapp/kt';
+import { orderAccessToken } from '@/lib/order-link';
+import { trackingLink } from '@/lib/tracking';
 
 const formatCop = (amount: number) => `$${Math.round(Number(amount) || 0).toLocaleString('es-CO')}`;
 
@@ -23,6 +29,8 @@ export interface WhatsAppStatusResponse {
     name: string;
   } | null;
   hasQr: boolean;
+  /** true = los mensajes salen por el bot oficial (sin QR ni sesión que vincular) */
+  isOfficialApi?: boolean;
   recentHistory?: Array<{
     timestamp: string;
     direction: 'IN' | 'OUT';
@@ -46,6 +54,8 @@ export interface SendWhatsAppParams {
   customMessage?: string;
 }
 
+const getSiteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.telasreal.com').replace(/\/$/, '');
+
 function getBotUrl(): string {
   const raw = process.env.WHATSAPP_BOT_URL || 'http://localhost:3005';
   return raw.trim().replace(/;+$/, '').replace(/\/+$/, '');
@@ -68,6 +78,9 @@ function getAuthHeaders(): Record<string, string> {
  * Consulta el estado actual de conexión del bot de WhatsApp.
  */
 export async function getWhatsAppStatus(): Promise<WhatsAppStatusResponse> {
+  if (isKtWhatsAppEnabled()) {
+    return { status: 'CONNECTED', isOfficialApi: true, isTestMode: false, testPhone: '', hasQr: false };
+  }
   try {
     const timestamp = Date.now();
     const res = await fetch(`${getBotUrl()}/status?_t=${timestamp}`, {
@@ -145,6 +158,9 @@ export async function sendWhatsAppNotification(params: SendWhatsAppParams): Prom
   preview?: string;
   error?: string;
 }> {
+  if (isKtWhatsAppEnabled()) {
+    return { success: false, error: 'El bot oficial solo envía plantillas aprobadas por Meta' };
+  }
   try {
     const res = await fetch(`${getBotUrl()}/send`, {
       method: 'POST',
@@ -176,6 +192,9 @@ export async function testWhatsAppTemplate(template: string, customData: Record<
   preview?: string;
   error?: string;
 }> {
+  if (isKtWhatsAppEnabled()) {
+    return { success: false, error: 'Con el bot oficial usa el botón "Enviar mensaje de prueba"' };
+  }
   try {
     const res = await fetch(`${getBotUrl()}/test`, {
       method: 'POST',
@@ -196,10 +215,24 @@ export async function testWhatsAppTemplate(template: string, customData: Record<
   }
 }
 
+/** Mensaje de prueba del panel /admin/whatsapp, por el bot que esté activo. */
+export async function sendWhatsAppPing(phone: string, text: string): Promise<{ success: boolean; error?: string }> {
+  if (!isKtWhatsAppEnabled()) return sendWhatsAppNotification({ phone, customMessage: text });
+  return sendKtTemplate({
+    template: 'telasreal_pago_recibido',
+    phone,
+    values: ['Prueba', 'PRUEBA', formatCop(0), getSiteUrl()],
+    reference: `prueba-${Date.now()}`,
+  });
+}
+
 /**
  * Desconecta la sesión activa de WhatsApp Web en el bot y regenera el código QR.
  */
 export async function disconnectWhatsApp(): Promise<{ success: boolean; message?: string; error?: string }> {
+  if (isKtWhatsAppEnabled()) {
+    return { success: false, error: 'El bot oficial se administra desde el panel de K&T' };
+  }
   try {
     const timestamp = Date.now();
     const res = await fetch(`${getBotUrl()}/logout?_t=${timestamp}`, {
@@ -237,13 +270,23 @@ export async function notifyOrderConfirmationViaWhatsApp(order: any): Promise<{ 
   const customerName = order.shippingAddress?.fullName || order.customerName || 'Cliente';
   const orderNumber = order.orderNumber || order._id || 'TR-0000';
   const total = order.total || order.totalPrice || 0;
-  const rawSiteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.telasreal.com';
-  const siteUrl = rawSiteUrl.replace(/\/$/, '');
   // Solo contraentrega / pago en tienda: un pedido pagado con Wompi puede pasar a "processing" y no es COD
   const isCod = order.paymentMethod === 'cod';
   const orderStatusParam = isCod ? 'PROCESSING' : 'APPROVED';
   const codParam = isCod ? '&payment_method=cod' : '';
-  const orderUrl = `${siteUrl}/confirmation?orderId=${encodeURIComponent(orderNumber)}&status=${orderStatusParam}${codParam}`;
+  // Enlace firmado (t): el número del pedido solo no deja ver los datos de entrega
+  const accessParam = order._id ? `&t=${orderAccessToken(order._id)}` : '';
+  const orderUrl = `${getSiteUrl()}/confirmation?orderId=${encodeURIComponent(orderNumber)}&status=${orderStatusParam}${codParam}${accessParam}`;
+
+  if (isKtWhatsAppEnabled()) {
+    const isPaid = order.status === 'paid' || order.wompiStatus === 'APPROVED';
+    return sendKtTemplate({
+      template: isPaid ? 'telasreal_pago_recibido' : isCod ? 'telasreal_pedido_contraentrega' : 'telasreal_pedido_confirmado',
+      phone,
+      values: [customerName, orderNumber, formatCop(total), orderUrl],
+      reference: orderNumber,
+    });
+  }
 
   const isPickup = order.deliveryMethod === 'pickup' || order.shippingProvider === 'pickup' || (typeof order.shippingAddress?.address === 'string' && order.shippingAddress.address.includes('Calle 12 # 38-65'));
   const shippingAddress = isPickup
@@ -294,11 +337,16 @@ export async function notifyOrderDispatchViaWhatsApp(order: any): Promise<{ succ
   const orderNumber = order.orderNumber || order._id || 'TR-0000';
   const carrier = order.carrier || 'Coordinadora Mercantil';
   const trackingNumber = String(order.trackingNumber || '').trim();
-  // Sin guía no se manda un enlace de rastreo roto
-  const trackingUrl = trackingNumber
-    ? `https://www.coordinadora.com/rastreo/rastreo-de-guia/detalle-de-rastreo/?guia=${encodeURIComponent(trackingNumber)}`
-    : '';
+  // Sin guía (o sin página de rastreo conocida) no se manda un enlace roto
+  const trackingUrl = trackingLink(carrier, trackingNumber);
   const isPickup = order.deliveryMethod === 'pickup' || order.shippingProvider === 'pickup';
+
+  if (isKtWhatsAppEnabled()) {
+    const message = { phone, reference: orderNumber };
+    if (isPickup) return sendKtTemplate({ ...message, template: 'telasreal_pedido_listo_recoger', values: [customerName, orderNumber] });
+    if (!trackingUrl) return sendKtTemplate({ ...message, template: 'telasreal_pedido_en_camino', values: [customerName, orderNumber] });
+    return sendKtTemplate({ ...message, template: 'telasreal_pedido_enviado', values: [customerName, orderNumber, carrier, trackingNumber, trackingUrl] });
+  }
 
   const messages = await getWhatsAppMessages();
   const customMessage = renderWhatsAppMessage(isPickup ? messages.listoParaRecoger : messages.despacho, {
@@ -328,6 +376,16 @@ export async function notifyOrderDeliveredViaWhatsApp(order: any): Promise<{ suc
 
   const customerName = order.shippingAddress?.fullName || order.customerName || 'Cliente';
   const orderNumber = order.orderNumber || order._id || 'TR-0000';
+
+  if (isKtWhatsAppEnabled()) {
+    return sendKtTemplate({
+      template: 'telasreal_calificar_pedido',
+      phone,
+      values: [customerName, orderNumber],
+      reference: orderNumber,
+      survey: true,
+    });
+  }
 
   const messages = await getWhatsAppMessages();
   const customMessage = renderWhatsAppMessage(messages.encuesta, {
