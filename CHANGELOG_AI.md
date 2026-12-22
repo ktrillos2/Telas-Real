@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-22 — Tienda: «Habla con nuestros especialistas» lleva mensaje y código
+- El enlace de WhatsApp del encabezado de la tienda (`app/tienda/ClientTiendaPage.tsx`) agrega el código de origen (WEB-…), llega al WhatsApp de e-commerce (antes al número general) y queda en «Contactos desde la web».
+
 ## 2026-12-22 — Correcciones de la revisión de Codex
 - Galería de diseños (`components/design-selector.tsx`): se descartan respuestas viejas al buscar o pasar de página rápido (podía quedarse cargando), y un diseño preseleccionado por enlace ya no deja a otro sin página.
 - Formulario B2B: el correo ya no espera al Google Sheet, y no falla si no llegan productos de interés.

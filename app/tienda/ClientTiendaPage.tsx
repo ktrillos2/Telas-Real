@@ -16,7 +16,8 @@ import { groq } from "next-sanity"
 import { Slider } from "@/components/ui/slider"
 import { rankProducts, scoreProduct, fetchSalesMetrics, type SalesMetrics } from "@/lib/product-ranking"
 import { useHomeDataContext } from "@/lib/contexts/HomeDataContext"
-import { getWhatsAppUrl } from "@/lib/utils/whatsapp"
+import { ECOMMERCE_WHATSAPP_NUMBER, getWhatsAppUrl } from "@/lib/utils/whatsapp"
+import { openWhatsAppTracked } from "@/lib/whatsapp-origin"
 import { groupCatalogProducts } from "@/lib/unified-fabrics"
 import {
   Shirt,
@@ -227,6 +228,9 @@ type TiendaProps = {
   urlCategories?: string
 }
 
+/** «¿Necesitas ayuda con tu compra?» */
+const HELP_MESSAGE = "Hola, tengo dudas sobre una compra en Telas Real y me gustaría recibir asesoría."
+
 function TiendaContent({ categoryHeading: categoryHeadingProp, categoryIntro, urlUso, urlCategory: urlCategoryProp, urlSearch: urlSearchProp, initialCategories, initialProducts, initialUsages, initialAvatars, initialSort, initialSalesMetrics, urlTitle, urlProducts, urlCategories }: TiendaProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -251,6 +255,7 @@ function TiendaContent({ categoryHeading: categoryHeadingProp, categoryIntro, ur
   const urlSearch = leftPathFilters ? undefined : urlSearchProp
   const categoryHeading = leftPathFilters ? undefined : categoryHeadingProp
   const { data: homeData } = useHomeDataContext()
+  const helpWhatsApp = homeData?.whatsappSettings?.ecommerceWhatsappNumber || ECOMMERCE_WHATSAPP_NUMBER
   const rawCategoryParam = urlCategory || searchParams.get("categoria")
   const categoryParam = rawCategoryParam ? decodeURIComponent(rawCategoryParam) : undefined
   const usoParam = searchParams.get("uso") || urlUso || null
@@ -1411,7 +1416,12 @@ function TiendaContent({ categoryHeading: categoryHeadingProp, categoryIntro, ur
                   <div>
                     <p className="font-medium text-foreground">¿Necesitas ayuda con tu compra?</p>
                     <a 
-                      href={getWhatsAppUrl(homeData?.whatsappSettings?.whatsappNumber, "Hola, tengo dudas sobre una compra en Telas Real y me gustaría recibir asesoría.")} 
+                      href={getWhatsAppUrl(helpWhatsApp, HELP_MESSAGE)}
+                      onClick={(e) => {
+                        // Mensaje + código de origen, al WhatsApp de e-commerce (queda en «Contactos desde la web»)
+                        e.preventDefault()
+                        openWhatsAppTracked({ phone: helpWhatsApp, message: HELP_MESSAGE, source: "other" })
+                      }}
                       target="_blank" 
                       rel="noopener noreferrer" 
                       className="text-primary hover:underline"
