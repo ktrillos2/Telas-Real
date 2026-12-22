@@ -114,8 +114,19 @@ const linksMenu = (base: any, key: string, text: string, link: string | undefine
   megaMenuColumns: [{ title: "", contentType: "links", links: (links as any[]).map(cleanLink).filter(Boolean) as NavLink[] }],
 })
 
-export function buildSiteMenu(config: { menu?: any[] } | null | undefined, storeSettings: StoreSettings): NavItem[] {
+export function buildSiteMenu(config: { menu?: any[]; menuManaged?: boolean } | null | undefined, storeSettings: StoreSettings): NavItem[] {
   const menu: any[] = (config?.menu || []).filter((m) => m && m.label)
+
+  // El admin manda (Encabezado → Menú Principal): se muestra tal cual, en su orden, sin opciones fijas
+  // ni ocultas por nombre. Lo activa la copia única de lib/site-menu-server.ts.
+  if (config?.menuManaged) {
+    return menu
+      .filter((m) => m.hideFromMenu !== true)
+      .map((m) => {
+        const cols = cleanColumns(m.megaMenuColumns).filter((c) => c.links.length > 0 || (c.contentType && c.contentType !== "manual"))
+        return { ...m, isCustom: true, hasMegaMenu: !!m.hasMegaMenu && cols.length > 0, megaMenuColumns: cols }
+      })
+  }
 
   let telas = menu.find((m) => label(m).includes("tela") || label(m).includes("tienda"))
   let personalizado = menu.find((m) => label(m).includes("personaliz"))

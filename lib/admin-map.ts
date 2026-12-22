@@ -601,13 +601,10 @@ export const ADMIN_MAP: AdminEntry[] = [
     route: `${C} Encabezado, menú y pie de página → Encabezado → «Menú Principal»`,
     keywords: ["insumos", "hilos", "tijeras", "menu insumos", "agregar insumo", "no veo insumos"],
     steps: [
-      "En «Menú Principal» pulsa «Add item». (Si «Insumos» no está en la lista, la web muestra sola: Todos los insumos, Hilos y Tijeras.)",
-      "En «Etiqueta» escribe Insumos y en «Enlace» /tienda?categoria=insumos.",
-      "Activa «¿Tiene Mega Menú?» y agrega una columna con «Tipo de Contenido: Enlaces Manuales».",
-      "Agrega los enlaces: Todos los insumos (/tienda?categoria=insumos), Hilos (/tienda?categoria=hilos), Tijeras (/tienda?categoria=tijeras) y los nuevos que quieras.",
+      "En «Menú Principal» abre «Insumos».",
+      "En su columna de «Enlaces Manuales» agrega, quita o cambia los enlaces (ej. Hilos → /tienda?categoria=hilos).",
       PUBLISH,
     ],
-    tip: "Desde que agregas «Insumos» en el admin, la web usa tus enlaces en vez de los tres fijos: incluye también los que ya estaban.",
   },
   {
     id: "cupones",
@@ -852,7 +849,7 @@ export const ADMIN_MAP: AdminEntry[] = [
       "Cambia «Etiqueta» y «Enlace (URL)»; usa «Ocultar del menú» para quitarla o «¿Tiene Mega Menú?» para sus «Columnas del Mega Menú» y «Sub-opciones (opcional)».",
       PUBLISH,
     ],
-    tip: "Los enlaces extra de «De tu interés» y «Sobre Nosotros» están en Configuración general → Ajustes de la tienda → pestaña «Menús».",
+    tip: "Lo que ves en «Menú Principal» es exactamente el menú de la web, en el mismo orden (incluye Insumos, De tu Interés y Sobre Nosotros).",
   },
   {
     id: "logo",
@@ -880,10 +877,10 @@ export const ADMIN_MAP: AdminEntry[] = [
     id: "menus-interes",
     section: "encabezado-pie",
     title: "Enlaces de los menús «De tu interés» y «Sobre Nosotros»",
-    path: "structure/configuracion;ajustes-tienda",
-    route: `${C} Configuración general → Ajustes de la tienda → pestaña «Menús»`,
+    path: "structure/encabezado-pie;encabezado",
+    route: `${C} Encabezado, menú y pie de página → Encabezado → «Menú Principal»`,
     keywords: ["de tu interes", "sobre nosotros", "menu de tu interes", "enlaces del menu"],
-    steps: ["Abre la pestaña «Menús».", 'Edita «Menú "De tu interés"» o «Menú "Sobre Nosotros"».', PUBLISH],
+    steps: ["En «Menú Principal» abre «De tu Interés» o «Sobre Nosotros».", "En su columna de «Enlaces Manuales» agrega, quita o cambia los enlaces.", PUBLISH],
   },
 
   // ───────────────────────── Atención al cliente y reseñas ─────────────────────────

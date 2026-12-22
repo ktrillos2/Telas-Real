@@ -1,5 +1,10 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-22 — Menú principal: lo que dice el admin es lo que se ve en la web
+- Antes la web armaba sola Insumos, De tu Interés y Sobre Nosotros (con enlaces de Ajustes de la tienda), reordenaba y ocultaba por nombre Quienes Somos, Ubicaciones, Blogs y Calculadora: el admin no coincidía con la web.
+- Copia única (`lib/site-menu-server.ts`, desde `app/layout.tsx`): al cargar la web, el servidor guarda en Encabezado → Menú Principal el menú tal como se veía (Personalizado, Insumos, Telas, De tu Interés, Sobre Nosotros) y marca `menuManaged`. El menú anterior queda en `menuLegacyJson`.
+- Desde ahí `buildSiteMenu` muestra el menú del admin tal cual (orden, nombres, enlaces, «Ocultar del menú»); se quitaron los filtros por nombre del encabezado y del menú del celular. Los enlaces de «Menús» en Ajustes de la tienda quedan marcados como «Ya no se usa». Guía actualizada.
+
 ## 2026-12-22 — Avisos por el WhatsApp oficial y pedidos más seguros
 - **WhatsApp:** con `KT_WHATSAPP_KEY` los avisos de pedido, la encuesta y los carritos abandonados salen por el número oficial (API de Meta, panel de K&T) con plantillas aprobadas, y no por el bot de Railway. Sin la llave todo sigue igual. Detalle en `docs/WHATSAPP_BOT.md`.
 - **Rastreo:** el enlace corresponde a la transportadora del pedido (`lib/tracking.ts`); antes siempre era el de Coordinadora.

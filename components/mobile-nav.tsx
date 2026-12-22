@@ -206,7 +206,7 @@ export function MobileNav({ config, usages, tones, offers, sublimatedProducts }:
 
                 {modifiedConfig?.menu?.map((item) => {
                   const label = item.label.toLowerCase();
-                  if (label.includes('calculadora') || label === 'ubicaciones' || label.includes('puntos')) return null;
+                  // Lo que se oculta lo decide lib/site-menu.ts (o «Ocultar del menú» en el admin)
                   return (
                     <MobileMenuItem
                       key={item._key}

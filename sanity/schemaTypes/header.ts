@@ -103,12 +103,15 @@ export const header = defineType({
                 hotspot: true,
             },
         }),
+        // Copia única del menú de la web al admin (lib/site-menu-server.ts): desde ahí la web muestra el menú tal cual
+        defineField({ name: 'menuManaged', title: 'Menú manejado desde el admin', type: 'boolean', hidden: true, readOnly: true }),
+        defineField({ name: 'menuLegacyJson', title: 'Menú anterior (copia de respaldo)', type: 'text', hidden: true, readOnly: true }),
         defineField({
             name: 'menu',
             title: 'Menú Principal',
             type: 'array',
             description:
-                'Telas, Personalizado, Insumos y Sobre Nosotros tienen su lugar fijo. Para agregar una opción NUEVA al menú, agrega un elemento con su enlace (y si quieres, su Mega Menú). Cada enlace del Mega Menú puede tener sub-opciones. Los enlaces de "De tu interés" y "Sobre Nosotros" se editan en Ajustes de la tienda (aquí puedes sumar más). INSUMOS: si no está en esta lista, la web muestra Todos los insumos / Hilos / Tijeras; para editarlo, agrega un elemento llamado «Insumos» con Mega Menú y una columna de «Enlaces Manuales» (esos enlaces reemplazan a los de la web).',
+                'Lo que ves aquí es exactamente el menú de la web, en este orden: agrega, quita (o usa «Ocultar del menú»), cambia nombres y arrastra para ordenar. Incluye Insumos, De tu Interés y Sobre Nosotros. «¿Tiene Mega Menú?» abre sus columnas; una columna sin título y de «Enlaces Manuales» se ve como lista desplegable compacta.',
             of: [
                 {
                     type: 'object',

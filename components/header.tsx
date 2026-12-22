@@ -363,7 +363,7 @@ export function Header({ config, usages = [], tones = [], offers = [], sublimate
               <nav className="absolute left-1/2 -translate-x-1/2 flex items-center gap-8">
                 {modifiedConfig.menu?.map((item) => {
                   const label = item.label.toLowerCase();
-                  if (label.includes('calculadora') || label === 'ubicaciones' || label.includes('puntos')) return null;
+                  // Lo que se oculta lo decide lib/site-menu.ts (o «Ocultar del menú» en el admin)
 
                   if (item.hasMegaMenu) {
                     return (
@@ -674,7 +674,7 @@ export function Header({ config, usages = [], tones = [], offers = [], sublimate
                     <nav className="flex flex-col mt-8 h-[calc(100vh-100px)] overflow-y-auto pr-2 custom-scrollbar">
                       {modifiedConfig?.menu?.map((item) => {
                         const label = item.label.toLowerCase();
-                        if (label.includes('calculadora') || label === 'ubicaciones' || label.includes('puntos')) return null;
+                        // Lo que se oculta lo decide lib/site-menu.ts (o «Ocultar del menú» en el admin)
                         return (
                           <MobileMenuItem
                             key={item._key}
