@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-22 — Tienda: el primer toque en un avatar ya no se pierde
+- Los avatares son enlaces reales: si se tocan antes de que la página termine de cargar, el navegador abre la tienda con ese filtro (antes ese toque se perdía). Ya cargada, filtran al instante.
+- Dentro de `/tienda` la dirección cambia sin ir al servidor: la respuesta tardía de un toque anterior apagaba el avatar recién tocado. Desde `/usos/…` se sigue navegando (`replaceStoreUrl` en `app/tienda/ClientTiendaPage.tsx`).
+
 ## 2026-12-22 — Menú principal: lo que dice el admin es lo que se ve en la web
 - Antes la web armaba sola Insumos, De tu Interés y Sobre Nosotros (con enlaces de Ajustes de la tienda), reordenaba y ocultaba por nombre Quienes Somos, Ubicaciones, Blogs y Calculadora: el admin no coincidía con la web.
 - Copia única (`lib/site-menu-server.ts`, desde `app/layout.tsx`): al cargar la web, el servidor guarda en Encabezado → Menú Principal el menú tal como se veía (Personalizado, Insumos, Telas, De tu Interés, Sobre Nosotros) y marca `menuManaged`. El menú anterior queda en `menuLegacyJson`.

@@ -237,14 +237,15 @@ function TiendaContent({ categoryHeading: categoryHeadingProp, categoryIntro, ur
   const [leftPathFilters, setLeftPathFilters] = useState(false)
   // Al entrar de nuevo a una categoría o búsqueda (otra dirección), vuelven a contar las de la dirección
   useEffect(() => { if (pathname !== '/tienda') setLeftPathFilters(false) }, [pathname, urlCategoryProp, urlSearchProp])
-  /** Cambia los filtros de la dirección de /tienda; sin recargar si se viene de /tienda/<categoría> */
+  /** Cambia los filtros en la dirección de la tienda, al instante y sin recargar */
   const replaceStoreUrl = (target: string) => {
-    if (leftPathFilters || window.location.pathname.startsWith('/tienda/')) {
-      setLeftPathFilters(true)
-      window.history.replaceState(null, '', target)
-    } else {
-      router.replace(target, { scroll: false })
-    }
+    const path = window.location.pathname
+    // Desde /usos/<uso> sí se cambia de página
+    if (path !== '/tienda' && !path.startsWith('/tienda/')) return router.replace(target, { scroll: false })
+    // En la tienda, sin ir al servidor: los filtros se aplican en el navegador. Con router.replace, la respuesta
+    // de un toque anterior podía llegar tarde y apagar el avatar que se acababa de tocar.
+    if (path.startsWith('/tienda/')) setLeftPathFilters(true)
+    window.history.replaceState(null, '', target)
   }
   const urlCategory = leftPathFilters ? undefined : urlCategoryProp
   const urlSearch = leftPathFilters ? undefined : urlSearchProp
@@ -1475,9 +1476,16 @@ function TiendaContent({ categoryHeading: categoryHeadingProp, categoryIntro, ur
                       const avatarSrc = avatar.imageUrl || (avatar.image ? urlFor(avatar.image).width(220).format('webp').quality(75).url() : undefined) || `/avatares/${avatar.id.replace('avatar-', '')}.webp` || "/placeholder-logo.svg"
                       
                       return (
-                        <button
+                        <a
                           key={avatar._id || avatar.id}
-                          onClick={() => handleAvatarClick(avatar)}
+                          // Enlace de verdad: si se toca antes de que la página termine de cargar, el navegador
+                          // abre igual la tienda con ese filtro (antes ese primer toque se perdía)
+                          href={active ? "/tienda" : `/tienda?avatar=${encodeURIComponent(avatar._id || avatar.id)}${avatar.filterType === 'usage' && avatar.usageSlug ? `&uso=${encodeURIComponent(avatar.usageSlug)}` : ""}`}
+                          onClick={(e) => {
+                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return // abrir en otra pestaña
+                            e.preventDefault()
+                            handleAvatarClick(avatar)
+                          }}
                           className="flex flex-col items-center gap-2 flex-shrink-0 w-[115px] md:w-[125px] snap-start focus:outline-none group p-1"
                           aria-label={`Filtrar por ${avatar.title}`}
                         >
@@ -1503,7 +1511,7 @@ function TiendaContent({ categoryHeading: categoryHeadingProp, categoryIntro, ur
                           }`}>
                             {avatar.title}
                           </span>
-                        </button>
+                        </a>
                       )
                     })}
                   </div>
