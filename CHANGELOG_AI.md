@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-23 — Los avisos de pedidos salen por el WhatsApp oficial
+- `WHATSAPP_ENABLED=false` ya solo apaga el bot anterior de Railway. Antes también frenaba, sin aviso, los mensajes del bot oficial aunque `KT_WHATSAPP_KEY` estuviera configurada; la prueba de `/admin/whatsapp` sí salía porque no miraba esa variable.
+
 ## 2026-12-23 — Menú del admin distinto a la web: borrador del Encabezado
 - La copia del menú del 2026-12-22 no incluyó el borrador del Encabezado, y el admin mostraba ese borrador con el menú viejo. `lib/header-draft-repair.ts` (arreglo único, desde `app/layout.tsx`) le pone el menú publicado, conservando lo editado en Telas y las opciones nuevas («Listos para Usar», después de Telas). El menú que tenía el borrador queda en `menuLegacyJson`.
 
