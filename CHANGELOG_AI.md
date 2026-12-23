@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-23 — Los avisos de pedidos salen por el WhatsApp oficial
+- `WHATSAPP_ENABLED=false` ya solo apaga el bot anterior de Railway. Antes también frenaba, sin aviso, los mensajes del bot oficial aunque `KT_WHATSAPP_KEY` estuviera configurada; la prueba de `/admin/whatsapp` sí salía porque no miraba esa variable.
+
 ## 2026-12-22 — Tienda: «Habla con nuestros especialistas» lleva mensaje y código
 - El enlace de WhatsApp del encabezado de la tienda (`app/tienda/ClientTiendaPage.tsx`) agrega el código de origen (WEB-…), llega al WhatsApp de e-commerce (antes al número general) y queda en «Contactos desde la web».
 

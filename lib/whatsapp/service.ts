@@ -8,7 +8,7 @@
 import { orderReviewLinks, withProductSlugs } from "@/lib/review-links";
 import { getWhatsAppMessages, renderWhatsAppMessage } from '@/lib/whatsapp/messages';
 import { isUnitProduct } from '@/lib/utils';
-import { isKtWhatsAppEnabled, sendKtTemplate } from '@/lib/whatsapp/kt';
+import { isKtWhatsAppEnabled, isWhatsAppActive, sendKtTemplate } from '@/lib/whatsapp/kt';
 import { orderAccessToken } from '@/lib/order-link';
 import { trackingLink } from '@/lib/tracking';
 
@@ -258,7 +258,7 @@ export async function disconnectWhatsApp(): Promise<{ success: boolean; message?
  * Notifica la confirmación de una compra (Pago Wompi o Contraentrega).
  */
 export async function notifyOrderConfirmationViaWhatsApp(order: any): Promise<{ success: boolean; error?: string }> {
-  if (process.env.WHATSAPP_ENABLED === 'false') {
+  if (!isWhatsAppActive()) {
     return { success: false, error: 'Notificaciones de WhatsApp desactivadas por configuración' };
   }
 
@@ -324,7 +324,7 @@ export async function notifyOrderConfirmationViaWhatsApp(order: any): Promise<{ 
  * Notifica el despacho del pedido (Estado: Enviado) con guía de Coordinadora y link de rastreo en vivo.
  */
 export async function notifyOrderDispatchViaWhatsApp(order: any): Promise<{ success: boolean; error?: string }> {
-  if (process.env.WHATSAPP_ENABLED === 'false') {
+  if (!isWhatsAppActive()) {
     return { success: false, error: 'Notificaciones de WhatsApp desactivadas por configuración' };
   }
 
@@ -365,7 +365,7 @@ export async function notifyOrderDispatchViaWhatsApp(order: any): Promise<{ succ
  * enviando agradecimiento y encuesta de satisfacción interactiva con enlaces 1-toque.
  */
 export async function notifyOrderDeliveredViaWhatsApp(order: any): Promise<{ success: boolean; error?: string }> {
-  if (process.env.WHATSAPP_ENABLED === 'false') {
+  if (!isWhatsAppActive()) {
     return { success: false, error: 'Notificaciones de WhatsApp desactivadas por configuración' };
   }
 

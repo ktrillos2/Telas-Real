@@ -2,7 +2,7 @@ import { createHmac } from "crypto"
 import { createClient } from "next-sanity"
 import { apiVersion, dataset, projectId } from "@/sanity/env"
 import { sendWhatsAppNotification } from "@/lib/whatsapp/service"
-import { isKtWhatsAppEnabled, sendKtTemplate } from "@/lib/whatsapp/kt"
+import { isKtWhatsAppEnabled, isWhatsAppActive, sendKtTemplate } from "@/lib/whatsapp/kt"
 import { sendLabsMobileSms } from "@/lib/labsmobile"
 import { sendAbandonedCartEmail } from "@/lib/email-notifications"
 import { isUnitProduct } from "@/lib/utils"
@@ -178,7 +178,7 @@ export async function sendRecovery(order: any, step: RecoveryStep, settings: Rec
 
   // 1. WhatsApp (bot) → si falla o el número no tiene WhatsApp, SMS
   if (phone && phone.length >= 10) {
-    if (settings.channel !== "sms" && process.env.WHATSAPP_ENABLED !== "false") {
+    if (settings.channel !== "sms" && isWhatsAppActive()) {
       const template = step === 1 ? settings.message1 : settings.message2
       // Si el texto del admin no trae {whatsapp}, se agrega al final: las dudas y el cupón llegan al número de e-commerce
       const withChat = template.includes("{whatsapp}") ? template : `${template}\n\n¿Dudas o prefieres comprar por chat? Escríbenos al WhatsApp de e-commerce 👉 {whatsapp}`

@@ -35,6 +35,9 @@ const apiKey = () => (process.env.KT_WHATSAPP_KEY || "").trim()
 
 export const isKtWhatsAppEnabled = (): boolean => Boolean(apiKey())
 
+/** WHATSAPP_ENABLED=false solo apaga el bot anterior. El oficial se apaga quitando KT_WHATSAPP_KEY. */
+export const isWhatsAppActive = (): boolean => isKtWhatsAppEnabled() || process.env.WHATSAPP_ENABLED !== "false"
+
 /** Celular con indicativo (+57 si es un número colombiano de 10 dígitos). "" si no es válido. */
 export function internationalPhone(raw: unknown): string {
   const digits = String(raw ?? "").replace(/\D/g, "").replace(/^00/, "")
