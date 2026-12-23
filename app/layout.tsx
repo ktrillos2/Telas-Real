@@ -5,6 +5,7 @@ import { AiChatWidget } from "@/components/ai-chat-widget"
 import { StoreSettingsProvider } from "@/components/store-settings-provider"
 import { getStoreSettings } from "@/lib/store-settings-server"
 import { fillCategoryColumns } from "@/lib/site-menu"
+import { repairHeaderDraft } from "@/lib/header-draft-repair"
 import { Footer } from "@/components/footer"
 import { Questrial, Montserrat, Bebas_Neue, Playfair_Display, Pacifico, Tilt_Neon } from "next/font/google"
 import { Toaster } from "@/components/ui/sonner"
@@ -337,6 +338,7 @@ export default async function RootLayout({
   }
 
   // Mega Menú: las columnas «Catálogo de Categorías» se llenan con las categorías de tela
+  await repairHeaderDraft()
   const headerConfig = fillCategoryColumns(data?.header, data?.menuCategories)
 
   return (
