@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-23 — Botones de soporte en los avisos de WhatsApp
+- `/ayuda/soporte` y `/ayuda/duda` (`next.config.mjs`) abren el WhatsApp de e-commerce con un mensaje escrito. Son el destino de los botones «Necesito soporte» y «Tengo una duda» de las plantillas de Meta: no cambiar esas rutas.
+
 ## 2026-12-23 — Mega Menú: el admin muestra lo que hay en cada columna
 - Encabezado → Menú Principal: cada opción y cada columna muestran su contenido (antes «Untitled»), y las columnas que se llenan solas (Usos, Tonos, Categorías, Ofertas) listan lo que se ve hoy en la web y dónde se edita (`sanity/components/MenuColumnPreview.tsx`).
 - La web y el admin usan las mismas consultas (`lib/menu-catalogs.ts`). Se corrigió el texto de «Ocultar del menú» y se eliminó `lib/header-draft-repair.ts`: el borrador ya quedó al día.
