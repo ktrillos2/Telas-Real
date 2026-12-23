@@ -25,7 +25,7 @@ export function MenuColumnTypeInput(props: StringInputProps) {
       .then((rows) => {
         if (stale) return
         const shown = type === 'category' ? rows.filter((r) => r.slug && isMenuCategory(r.slug)) : rows
-        setLoaded({ type, names: shown.map((r) => String(r.name || '').split('|')[0].trim()).filter(Boolean) })
+        setLoaded({ type, names: shown.map((r) => String(r.name || '').trim()).filter(Boolean) })
       })
       .catch((error) => {
         console.error('[Mega Menú] No se pudo leer el catálogo:', error)
