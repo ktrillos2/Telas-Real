@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
 
   const code = clean(body?.code, 12)
   if (!/^WEB-[A-Z0-9]{5}$/.test(code)) return NextResponse.json({ error: "Código inválido" }, { status: 400 })
-  const source = ["floating", "product", "cart", "other"].includes(body?.source) ? body.source : "other"
+  const source = ["floating", "product", "cart", "help", "other"].includes(body?.source) ? body.source : "other"
   const items = Array.isArray(body?.items) ? body.items.slice(0, 50) : []
 
   // Datos del cliente (formulario previo a "Comprar por WhatsApp")

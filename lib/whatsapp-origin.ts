@@ -12,7 +12,7 @@ import * as gtag from "@/lib/gtag"
 const CODE_KEY = "tr_wa_code"
 const ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ" // sin 0/O/1/I para dictarlo sin confusión
 
-export type WhatsAppSource = "floating" | "product" | "cart" | "other"
+export type WhatsAppSource = "floating" | "product" | "cart" | "help" | "other"
 
 /** Código del visitante (el mismo en todas sus conversaciones desde este navegador). */
 export function getVisitorCode(): string {

@@ -1420,7 +1420,7 @@ function TiendaContent({ categoryHeading: categoryHeadingProp, categoryIntro, ur
                       onClick={(e) => {
                         // Mensaje + código de origen, al WhatsApp de e-commerce (queda en «Contactos desde la web»)
                         e.preventDefault()
-                        openWhatsAppTracked({ phone: helpWhatsApp, message: HELP_MESSAGE, source: "other" })
+                        openWhatsAppTracked({ phone: helpWhatsApp, message: HELP_MESSAGE, source: "help" })
                       }}
                       target="_blank" 
                       rel="noopener noreferrer" 

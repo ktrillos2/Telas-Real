@@ -963,8 +963,8 @@ export const ADMIN_MAP: AdminEntry[] = [
     title: "Contactos que escribieron por WhatsApp desde la web",
     path: "structure/whatsapp;contactos",
     route: `${C} WhatsApp → Contactos desde la web`,
-    keywords: ["contactos de whatsapp", "leads de whatsapp", "codigo de origen", "quien escribio", "compro por whatsapp"],
-    steps: ["Cada contacto tiene su «Código de origen», botón y página.", "Marca «¿Compró?» y «Valor de la venta» para medir resultados.", PUBLISH],
+    keywords: ["contactos de whatsapp", "leads de whatsapp", "codigo de origen", "quien escribio", "compro por whatsapp", "filtrar contactos"],
+    steps: ["Elige «Todos» o filtra por botón: carrito, botón flotante, ficha de producto o ayuda en la tienda.", "Cada contacto tiene su «Código de origen», botón y página.", "Marca «¿Compró?» y «Valor de la venta» para medir resultados.", PUBLISH],
   },
   {
     id: "whatsapp-bot-conexion",

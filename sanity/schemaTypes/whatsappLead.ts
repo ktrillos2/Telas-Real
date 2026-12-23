@@ -1,6 +1,15 @@
 import { defineField, defineType } from 'sanity'
 import { MessageCircle } from 'lucide-react'
 
+/** Botones de la web que abren WhatsApp; también son los filtros de «Contactos desde la web» (sanity/structure.ts) */
+export const LEAD_SOURCES = [
+  { title: 'Comprar por WhatsApp (carrito)', value: 'cart' },
+  { title: 'Botón flotante', value: 'floating' },
+  { title: 'Ficha de producto', value: 'product' },
+  { title: 'Ayuda en la tienda', value: 'help' },
+  { title: 'Otro', value: 'other' },
+]
+
 /**
  * Cada vez que alguien abre WhatsApp desde la web queda un registro con el código de origen que va
  * en el mensaje (ej. WEB-7KQ2M). Así se sabe qué conversaciones y ventas vienen del sitio.
@@ -18,12 +27,7 @@ export const whatsappLead = defineType({
       type: 'string',
       readOnly: true,
       options: {
-        list: [
-          { title: 'Botón flotante', value: 'floating' },
-          { title: 'Ficha de producto', value: 'product' },
-          { title: 'Comprar por WhatsApp (carrito)', value: 'cart' },
-          { title: 'Otro', value: 'other' },
-        ],
+        list: LEAD_SOURCES,
       },
     }),
     defineField({ name: 'page', title: 'Página', type: 'string', readOnly: true }),
@@ -44,7 +48,7 @@ export const whatsappLead = defineType({
   preview: {
     select: { code: 'code', source: 'source', productName: 'productName', total: 'total', converted: 'converted', createdAt: '_createdAt' },
     prepare({ code, source, productName, total, converted, createdAt }) {
-      const labels: Record<string, string> = { floating: 'Botón flotante', product: 'Producto', cart: 'Carrito', other: 'Otro' }
+      const labels: Record<string, string> = { floating: 'Botón flotante', product: 'Producto', cart: 'Carrito', help: 'Ayuda en la tienda', other: 'Otro' }
       const date = createdAt ? new Date(createdAt).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : ''
       return {
         title: `${converted ? '✅ ' : ''}${code || 'Sin código'} · ${labels[source] || source || ''}`,

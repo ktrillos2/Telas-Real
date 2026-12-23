@@ -8,6 +8,7 @@ import {
 import { orderableDocumentListDeskItem } from '@sanity/orderable-document-list'
 import type { StructureBuilder, StructureResolver } from 'sanity/structure'
 import { COMMERCIAL_DATES } from '../lib/commercial-dates'
+import { LEAD_SOURCES } from './schemaTypes/whatsappLead'
 import { AdminGuidePane } from './components/AdminGuidePane'
 import { ToolShortcutPane, type ToolShortcutOptions } from './components/ToolShortcutPane'
 
@@ -22,6 +23,8 @@ const ORDER_SORT = [
   { field: 'date', direction: 'desc' as const },
   { field: 'orderNumber', direction: 'desc' as const },
 ]
+
+const LEAD_ICONS: Record<string, any> = { cart: ShoppingCart, floating: MessageCircle, product: Scissors, help: LifeBuoy }
 
 /** Documento único (ajustes, encabezado, popups…): abre directamente el formulario */
 const single = (S: StructureBuilder, id: string, title: string, schemaType: string, documentId: string, icon?: any) => {
@@ -557,9 +560,34 @@ export const structure: StructureResolver = (S, context) =>
                 .title('Contactos desde la web (código de origen)')
                 .icon(Users)
                 .child(
-                  S.documentTypeList('whatsappLead')
-                    .title('Contactos de WhatsApp desde la web')
-                    .defaultOrdering([{ field: '_createdAt', direction: 'desc' }])
+                  S.list()
+                    .title('Contactos desde la web')
+                    .items([
+                      S.listItem()
+                        .id('todos')
+                        .title('Todos')
+                        .icon(Users)
+                        .child(
+                          S.documentTypeList('whatsappLead')
+                            .title('Todos los contactos')
+                            .defaultOrdering([{ field: '_createdAt', direction: 'desc' }])
+                        ),
+                      S.divider(),
+                      // Un filtro por botón de la web (los mismos valores de «Botón» en el contacto)
+                      ...LEAD_SOURCES.map((s) =>
+                        S.listItem()
+                          .id(`boton-${s.value}`)
+                          .title(s.title)
+                          .icon(LEAD_ICONS[s.value] || MessageCircle)
+                          .child(
+                            S.documentTypeList('whatsappLead')
+                              .title(s.title)
+                              .filter('_type == "whatsappLead" && source == $source')
+                              .params({ source: s.value })
+                              .defaultOrdering([{ field: '_createdAt', direction: 'desc' }])
+                          )
+                      ),
+                    ])
                 ),
             ])
         ),
