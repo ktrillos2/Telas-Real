@@ -1,5 +1,18 @@
 import { defineField, defineType } from 'sanity'
 import { colorField, fontField, effectField } from './styleFields'
+import { MenuColumnTypeInput } from '../components/MenuColumnPreview'
+
+const CATALOG_LABELS: Record<string, string> = {
+    usage: 'Se llena sola con los Usos',
+    tone: 'Se llena sola con los Tonos',
+    category: 'Se llena sola con las Categorías de tela',
+    offer: 'Se llena sola con telas en oferta',
+}
+// En las vistas previas Sanity puede entregar una lista como objeto { 0: …, 1: … }
+const list = (v: any): any[] => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : []).filter((x: any) => x && typeof x === 'object')
+/** Qué muestra una columna del Mega Menú: sus enlaces, o el catálogo que la llena */
+const columnSummary = (c: any): string =>
+    CATALOG_LABELS[c?.contentType] || list(c?.links).map((l) => l.label).filter(Boolean).join(', ') || 'Sin enlaces'
 
 export const header = defineType({
     name: 'header',
@@ -124,7 +137,7 @@ export const header = defineType({
                             name: 'hideFromMenu',
                             type: 'boolean',
                             title: 'Ocultar del menú',
-                            description: 'Apágala sin borrarla. (Telas, Personalizado, Insumos y Sobre Nosotros siempre se muestran.)',
+                            description: 'Enciéndelo para quitar esta opción de la web sin borrarla.',
                             initialValue: false,
                         }),
                         defineField({
@@ -149,6 +162,7 @@ export const header = defineType({
                                             title: 'Tipo de Contenido',
                                             description: 'Esto decide qué muestra la columna (no el título). Enlaces Manuales: los que escribas abajo. Catálogo de Usos / Tonos / Categorías: se llena solo con Telas y productos → Usos / Tonos / Categorías (edítalos ahí; en Categorías salen las activas con telas disponibles). Ofertas: telas con precio rebajado.',
                                             type: 'string',
+                                            components: { input: MenuColumnTypeInput },
                                             options: {
                                                 list: [
                                                     { title: 'Enlaces Manuales', value: 'manual' },
@@ -202,10 +216,25 @@ export const header = defineType({
                                             ],
                                         }),
                                     ],
+                                    preview: {
+                                        select: { title: 'title', contentType: 'contentType', links: 'links' },
+                                        prepare: ({ title, contentType, links }: any) => ({
+                                            title: title || 'Lista de enlaces (sin título)',
+                                            subtitle: columnSummary({ contentType, links }),
+                                        }),
+                                    },
                                 },
                             ],
                         }),
                     ],
+                    preview: {
+                        select: { title: 'label', link: 'link', hidden: 'hideFromMenu', mega: 'hasMegaMenu', columns: 'megaMenuColumns' },
+                        prepare: ({ title, link, hidden, mega, columns }: any) => {
+                            const cols = mega ? list(columns) : []
+                            const content = cols.length > 1 ? cols.map((c: any) => c.title || columnSummary(c)).join(' · ') : cols.length ? columnSummary(cols[0]) : ''
+                            return { title: `${hidden ? '🚫 Oculto · ' : ''}${title || 'Sin nombre'}`, subtitle: content || link || 'Sin enlace' }
+                        },
+                    },
                 },
             ],
         }),

@@ -5,7 +5,7 @@ import { AiChatWidget } from "@/components/ai-chat-widget"
 import { StoreSettingsProvider } from "@/components/store-settings-provider"
 import { getStoreSettings } from "@/lib/store-settings-server"
 import { fillCategoryColumns } from "@/lib/site-menu"
-import { repairHeaderDraft } from "@/lib/header-draft-repair"
+import { MENU_CATALOGS } from "@/lib/menu-catalogs"
 import { Footer } from "@/components/footer"
 import { Questrial, Montserrat, Bebas_Neue, Playfair_Display, Pacifico, Tilt_Neon } from "next/font/google"
 import { Toaster } from "@/components/ui/sonner"
@@ -239,21 +239,16 @@ export default async function RootLayout({
       inventory
     },
     "stores": *[_type == "store"] | order(id asc),
-    // Mega Menú → «Catálogo de Categorías»: categorías activas con alguna tela disponible
-    "menuCategories": *[_type == "category" && isActive != false && !(_id in path("drafts.**"))
-      && count(*[_type == "product" && references(^._id) && stockStatus != "outOfStock" && stock_status != "outofstock" && !(_id in path("drafts.**"))]) > 0
-    ] | order(name asc){ name, "slug": slug.current },
-    "usages": *[_type == "usage" && !(title match "*sudadera*" || slug.current match "*sudadera*")] | order(title asc),
-    "tones": *[_type == "tone"] | order(title asc) {
+    // Columnas del Mega Menú que se llenan solas: lib/menu-catalogs.ts (el admin usa las mismas)
+    "menuCategories": ${MENU_CATALOGS.category}{ name, "slug": slug.current },
+    "usages": ${MENU_CATALOGS.usage},
+    "tones": ${MENU_CATALOGS.tone} {
       _id,
       title,
       "value": value,
       slug
     },
-    "offers": *[_type == "product" && (salePrice > 0 || sale_price > 0) && stockStatus != "outOfStock" && stock_status != "outofstock" && !(
-      references(*[_type == "category" && (slug.current in ["tijeras", "hilos", "insumos"])]._id) ||
-      title match "*tijera*" || title match "*hilo*" || slug.current match "*tijera*" || slug.current match "*hilo*"
-    )] | order(_createdAt desc)[0...4] {
+    "offers": ${MENU_CATALOGS.offer} {
       _id,
       "name": title,
       "slug": slug.current,
@@ -338,7 +333,6 @@ export default async function RootLayout({
   }
 
   // Mega Menú: las columnas «Catálogo de Categorías» se llenan con las categorías de tela
-  await repairHeaderDraft()
   const headerConfig = fillCategoryColumns(data?.header, data?.menuCategories)
 
   return (

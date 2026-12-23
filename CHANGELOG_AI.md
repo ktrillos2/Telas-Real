@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-23 — Mega Menú: el admin muestra lo que hay en cada columna
+- Encabezado → Menú Principal: cada opción y cada columna muestran su contenido (antes «Untitled»), y las columnas que se llenan solas (Usos, Tonos, Categorías, Ofertas) listan lo que se ve hoy en la web y dónde se edita (`sanity/components/MenuColumnPreview.tsx`).
+- La web y el admin usan las mismas consultas (`lib/menu-catalogs.ts`). Se corrigió el texto de «Ocultar del menú» y se eliminó `lib/header-draft-repair.ts`: el borrador ya quedó al día.
+
 ## 2026-12-23 — Contactos de WhatsApp: filtro por botón
 - WhatsApp → «Contactos desde la web» se abre con filtros: Todos, Comprar por WhatsApp (carrito), Botón flotante, Ficha de producto, Ayuda en la tienda y Otro (`sanity/structure.ts`; la lista sale de `LEAD_SOURCES` en `sanity/schemaTypes/whatsappLead.ts`).
 - «Habla con nuestros especialistas» se registra como «Ayuda en la tienda» (antes «Otro»).

@@ -72,7 +72,7 @@ export function columnKind(col: any): ColumnKind {
 }
 
 /** Categorías que no van en «Catálogo de Categorías»: las que ya tienen su lugar (Productos, Insumos) */
-const isMenuCategory = (slug: string) => {
+export const isMenuCategory = (slug: string) => {
   const s = slug.toLowerCase()
   return !s.startsWith("productos") && !s.includes("hilo") && !s.includes("tijera") && !s.includes("insumo")
 }
