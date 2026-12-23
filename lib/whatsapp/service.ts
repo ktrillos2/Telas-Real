@@ -220,6 +220,7 @@ export async function sendWhatsAppPing(phone: string, text: string): Promise<{ s
   if (!isKtWhatsAppEnabled()) return sendWhatsAppNotification({ phone, customMessage: text });
   return sendKtTemplate({
     template: 'telasreal_pago_recibido',
+    withButtons: 'telasreal_pago_recibido_v2',
     phone,
     values: ['Prueba', 'PRUEBA', formatCop(0), getSiteUrl()],
     reference: `prueba-${Date.now()}`,
@@ -254,6 +255,16 @@ export async function disconnectWhatsApp(): Promise<{ success: boolean; message?
   }
 }
 
+/** Enlaces de los botones «Ver estado de mi pedido» y «Modificar dirección». Sin firma no se manda el del estado. */
+function orderLinks(order: any, orderNumber: string) {
+  const token = order._id ? orderAccessToken(order._id) : '';
+  const number = encodeURIComponent(orderNumber);
+  return {
+    status: token ? `${getSiteUrl()}/pedido/${number}?t=${token}` : undefined,
+    address: `${getSiteUrl()}/ayuda/direccion?pedido=${number}`,
+  };
+}
+
 /**
  * Notifica la confirmación de una compra (Pago Wompi o Contraentrega).
  */
@@ -280,8 +291,15 @@ export async function notifyOrderConfirmationViaWhatsApp(order: any): Promise<{ 
 
   if (isKtWhatsAppEnabled()) {
     const isPaid = order.status === 'paid' || order.wompiStatus === 'APPROVED';
+    // Al recoger en tienda no hay dirección que cambiar: esa versión no trae el botón
+    const isStorePickup = order.deliveryMethod === 'pickup' || order.shippingProvider === 'pickup';
     return sendKtTemplate({
-      template: isPaid ? 'telasreal_pago_recibido' : isCod ? 'telasreal_pedido_contraentrega' : 'telasreal_pedido_confirmado',
+      ...(isPaid
+        ? { template: 'telasreal_pago_recibido', withButtons: isStorePickup ? 'telasreal_pago_recibido_tienda' : 'telasreal_pago_recibido_v2' }
+        : isCod
+          ? { template: 'telasreal_pedido_contraentrega', withButtons: 'telasreal_pedido_contraentrega_v2' }
+          : { template: 'telasreal_pedido_confirmado', withButtons: isStorePickup ? 'telasreal_pedido_confirmado_tienda' : 'telasreal_pedido_confirmado_v2' }),
+      links: orderLinks(order, String(orderNumber)),
       phone,
       values: [customerName, orderNumber, formatCop(total), orderUrl],
       reference: orderNumber,
@@ -342,10 +360,10 @@ export async function notifyOrderDispatchViaWhatsApp(order: any): Promise<{ succ
   const isPickup = order.deliveryMethod === 'pickup' || order.shippingProvider === 'pickup';
 
   if (isKtWhatsAppEnabled()) {
-    const message = { phone, reference: orderNumber };
-    if (isPickup) return sendKtTemplate({ ...message, template: 'telasreal_pedido_listo_recoger', values: [customerName, orderNumber] });
-    if (!trackingUrl) return sendKtTemplate({ ...message, template: 'telasreal_pedido_en_camino', values: [customerName, orderNumber] });
-    return sendKtTemplate({ ...message, template: 'telasreal_pedido_enviado', values: [customerName, orderNumber, carrier, trackingNumber, trackingUrl] });
+    const message = { phone, reference: orderNumber, links: orderLinks(order, String(orderNumber)) };
+    if (isPickup) return sendKtTemplate({ ...message, template: 'telasreal_pedido_listo_recoger', withButtons: 'telasreal_pedido_listo_recoger_v2', values: [customerName, orderNumber] });
+    if (!trackingUrl) return sendKtTemplate({ ...message, template: 'telasreal_pedido_en_camino', withButtons: 'telasreal_pedido_en_camino_v2', values: [customerName, orderNumber] });
+    return sendKtTemplate({ ...message, template: 'telasreal_pedido_enviado', withButtons: 'telasreal_pedido_enviado_v2', values: [customerName, orderNumber, carrier, trackingNumber, trackingUrl] });
   }
 
   const messages = await getWhatsAppMessages();
@@ -380,6 +398,7 @@ export async function notifyOrderDeliveredViaWhatsApp(order: any): Promise<{ suc
   if (isKtWhatsAppEnabled()) {
     return sendKtTemplate({
       template: 'telasreal_calificar_pedido',
+      withButtons: 'telasreal_calificar_pedido_v2',
       phone,
       values: [customerName, orderNumber],
       reference: orderNumber,

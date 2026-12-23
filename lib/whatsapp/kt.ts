@@ -20,8 +20,26 @@ export type KtTemplate =
   | "telasreal_carrito_recordatorio"
   | "telasreal_carrito_descuento"
 
+/** Versiones con botones. Mientras Meta no las apruebe (o si las pausa), el panel envía la de `template`. */
+export type KtButtonTemplate =
+  | "telasreal_pago_recibido_v2"
+  | "telasreal_pago_recibido_tienda"
+  | "telasreal_pedido_contraentrega_v2"
+  | "telasreal_pedido_confirmado_v2"
+  | "telasreal_pedido_confirmado_tienda"
+  | "telasreal_pedido_enviado_v2"
+  | "telasreal_pedido_en_camino_v2"
+  | "telasreal_pedido_listo_recoger_v2"
+  | "telasreal_calificar_pedido_v2"
+  | "telasreal_carrito_recordatorio_v2"
+  | "telasreal_carrito_descuento_v2"
+
 export interface KtMessage {
   template: KtTemplate
+  /** Versión con botones de la misma plantilla, con las mismas variables */
+  withButtons: KtButtonTemplate
+  /** Enlaces que el bot responde al tocar «Ver estado de mi pedido» y «Modificar dirección» */
+  links?: { status?: string; address?: string }
   phone: string
   /** Variables de la plantilla, en orden ({{1}}, {{2}}...) */
   values: Array<string | number>
@@ -49,6 +67,16 @@ export function internationalPhone(raw: unknown): string {
 const cleanValue = (value: string | number) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_VALUE_LENGTH)
 const cleanReference = (value: string) => String(value).replace(/[^\w#.-]/g, "-").slice(0, 80)
 
+// Texto exacto de los botones en Meta, y lo que el bot recibe cuando el cliente los toca (máximo 128 caracteres)
+function buttonPayloads({ status, address }: NonNullable<KtMessage["links"]>): Record<string, string> {
+  return Object.fromEntries(
+    [
+      ["Ver estado de mi pedido", status && `tienda|estado|${status}`],
+      ["Modificar dirección", address && `tienda|direccion|${address}`],
+    ].filter((entry): entry is [string, string] => Boolean(entry[1]) && entry[1]!.length <= 128)
+  )
+}
+
 export async function sendKtTemplate(message: KtMessage): Promise<{ success: boolean; messageId?: string; error?: string }> {
   const phone = internationalPhone(message.phone)
   if (!phone) return { success: false, error: "El teléfono del cliente no es un celular válido" }
@@ -58,10 +86,12 @@ export async function sendKtTemplate(message: KtMessage): Promise<{ success: boo
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${apiKey()}` },
       body: JSON.stringify({
-        plantilla: message.template,
+        plantilla: message.withButtons,
+        respaldo: message.template,
         telefono: phone,
         valores: message.values.map(cleanValue),
         referencia: cleanReference(message.reference),
+        ...(message.links ? { cargas: buttonPayloads(message.links) } : {}),
         ...(message.survey ? { encuesta: true } : {}),
       }),
       cache: "no-store",
