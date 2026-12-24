@@ -194,6 +194,10 @@ export function BulkEditSublimados() {
       const designsQuery = `*[_type == "imagenSublimada"] | order(name asc) {
         _id,
         name,
+        title,
+        code,
+        theme,
+        keywords,
         category,
         subcategory,
         isActive,
@@ -849,7 +853,7 @@ export function BulkEditSublimados() {
   const filteredDesigns = useMemo(() => {
     return designs.filter(p => {
       const matchesSearch = search === '' || 
-        (p.name && p.name.toLowerCase().includes(search.toLowerCase())) || 
+        [p.name, p.title, p.code, p.theme, ...(p.keywords || [])].some((v) => v && String(v).toLowerCase().includes(search.toLowerCase())) ||
         (p.category && p.category.toLowerCase().includes(search.toLowerCase())) ||
         (p.subcategory && p.subcategory.toLowerCase().includes(search.toLowerCase()));
       
@@ -1468,7 +1472,7 @@ export function BulkEditSublimados() {
                         )}
                       </td>
                       <td style={{ padding: '12px', fontWeight: 500, color: '#111827' }}>
-                        {p.name || 'Sin nombre'} {p._id.startsWith('drafts.') && <span style={{fontSize: '10px', color: '#ef4444', backgroundColor: '#fee2e2', padding: '2px 4px', borderRadius: '4px', marginLeft: '8px'}}>Borrador</span>}
+                        {p.title ? `${p.title} · ` : ''}{p.name || 'Sin nombre'} {p._id.startsWith('drafts.') && <span style={{fontSize: '10px', color: '#ef4444', backgroundColor: '#fee2e2', padding: '2px 4px', borderRadius: '4px', marginLeft: '8px'}}>Borrador</span>}
                       </td>
                       <td style={{ padding: '12px', color: '#374151' }}>
                         {p.category ? (

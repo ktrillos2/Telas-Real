@@ -1,5 +1,10 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-24 — Buscador de diseños sublimados con nombres y palabras SEO
+- Cada diseño (`imagenSublimada`) tiene ahora «Nombre del diseño», «Código», «Tema» y «Palabras de búsqueda», cargados de la «Base SEO Diseños Sublimados» (447 diseños) con `app/api/designs/seo-import`.
+- El buscador de la ficha de producto y de /personalizado busca por todo eso sin importar tildes, plurales ni errores pequeños, y después de las coincidencias muestra los parecidos (`lib/design-search.ts`).
+- La galería muestra el nombre del diseño. Al pedido sigue llegando el nombre del archivo; si no trae el código, se le agrega (`designOrderName`).
+
 ## 2026-12-23 — Botones de soporte en los avisos de WhatsApp
 - `/ayuda/soporte` y `/ayuda/duda` (`next.config.mjs`) abren el WhatsApp de e-commerce con un mensaje escrito. Son el destino de los botones «Necesito soporte» y «Tengo una duda» de las plantillas de Meta: no cambiar esas rutas.
 - Botones «Ver estado de mi pedido» y «Modificar dirección»: el bot responde con el enlace de ese pedido. `/pedido/<número>?t=<firma>` muestra el estado y la guía, sin datos personales, y `/ayuda/direccion` abre el WhatsApp con el número del pedido escrito.

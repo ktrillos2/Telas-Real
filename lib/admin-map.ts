@@ -481,13 +481,13 @@ export const ADMIN_MAP: AdminEntry[] = [
   {
     id: "disenos-todos",
     section: "disenos",
-    title: "Ver o editar un diseño (nombre, categoría, activo)",
+    title: "Ver o editar un diseño (nombre, tema, palabras de búsqueda, categoría, activo)",
     path: "structure/disenos;todas",
     route: `${C} Diseños sublimados → Todos los diseños`,
-    keywords: ["diseno", "disenos", "imagen sublimada", "editar diseno", "categoria del diseno", "subcategoria", "estampado"],
+    keywords: ["diseno", "disenos", "imagen sublimada", "editar diseno", "categoria del diseno", "subcategoria", "estampado", "nombre del diseno", "buscador de disenos", "palabras de busqueda", "tema del diseno", "codigo del diseno"],
     steps: [
       "Busca el diseño y ábrelo.",
-      "Cambia lo que necesites: «Nombre del Archivo», «Imagen», «Categoría (Tela Sublimada)», «Subcategoría», «Fechas / etiquetas», «Etiqueta del diseño (opcional)» o «Activo».",
+      "Cambia lo que necesites: «Nombre del diseño», «Código», «Tema», «Palabras de búsqueda» (con estos lo encuentra el cliente), «Nombre del Archivo», «Imagen», «Categoría (Tela Sublimada)», «Subcategoría», «Fechas / etiquetas», «Etiqueta del diseño (opcional)» o «Activo».",
       PUBLISH,
     ],
   },

@@ -19,6 +19,33 @@ export const imagenSublimada = defineType({
             name: 'name',
             title: 'Nombre del Archivo',
             type: 'string',
+            description: 'Llega al pedido y con él se despacha: debe tener el código del diseño.',
+        }),
+        defineField({
+            name: 'title',
+            title: 'Nombre del diseño',
+            type: 'string',
+            description: 'El que ve el cliente en la galería y en el buscador (ej. «Abejas y girasoles»).',
+        }),
+        defineField({
+            name: 'code',
+            title: 'Código',
+            type: 'string',
+            description: 'El que trae impreso la tela (ej. CA-355). También se puede buscar por él.',
+        }),
+        defineField({
+            name: 'theme',
+            title: 'Tema',
+            type: 'string',
+            description: 'Agrupa los parecidos en el buscador (ej. Gatos, Corazones, Navidad). Escríbelo igual en todos.',
+        }),
+        defineField({
+            name: 'keywords',
+            title: 'Palabras de búsqueda',
+            type: 'array',
+            of: [{ type: 'string' }],
+            options: { layout: 'tags' },
+            description: 'Otras formas en que lo buscaría un cliente. Escribe cada una y pulsa Enter. Tildes y plurales no importan.',
         }),
         defineField({
             name: 'image',
@@ -101,9 +128,15 @@ export const imagenSublimada = defineType({
     ],
     preview: {
         select: {
-            title: 'name',
-            subtitle: 'category',
+            title: 'title',
+            name: 'name',
+            category: 'category',
             media: 'image',
         },
+        prepare: ({ title, name, category, media }) => ({
+            title: title || name || 'Sin nombre',
+            subtitle: [title ? name : '', category].filter(Boolean).join(' · '),
+            media,
+        }),
     },
 })

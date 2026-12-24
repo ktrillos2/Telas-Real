@@ -2,6 +2,7 @@
 
 import { ACTIVE_BADGE_PROJECTION } from "@/lib/badge"
 import { DesignBadge } from "@/components/design-badge"
+import { DESIGN_SEARCH_FIELDS, designOrderName, designTitle, searchDesigns } from "@/lib/design-search"
 
 import { useState, useEffect, useMemo, useRef } from "react"
 import { useEventSalePrice } from "@/lib/hooks/use-event-price"
@@ -70,6 +71,7 @@ export function SublimacionWizard({
   const [designs, setDesigns] = useState<any[]>([])
   const [loadingDesigns, setLoadingDesigns] = useState(false)
   const [designSearch, setDesignSearch] = useState("")
+  const searchPool = useRef<{ cat: string | null; items: any[] } | null>(null)
   const [designPage, setDesignPage] = useState(0)
   const [totalDesigns, setTotalDesigns] = useState(0)
   const [selectedDesign, setSelectedDesign] = useState<{
@@ -78,6 +80,8 @@ export function SublimacionWizard({
     imageUrl: string
     category: string
     isCustom: boolean
+    /** Nombre que ve el cliente (name es el que llega al pedido) */
+    title?: string
   } | null>(null)
 
   // Custom Upload state
@@ -118,6 +122,8 @@ export function SublimacionWizard({
   useEffect(() => {
     if (!selectedFabric) return
 
+    // Si cambia la búsqueda antes de que llegue la respuesta, la vieja se descarta
+    let stale = false
     const fetchDesigns = async () => {
       setLoadingDesigns(true)
       try {
@@ -128,14 +134,15 @@ export function SublimacionWizard({
           ? `&& lower(category) == lower($cat)` 
           : ""
 
-        const searchFilter = designSearch.trim() 
-          ? `&& (name match $search + "*" || category match $search + "*" || subcategory match $search + "*")` 
-          : ""
+        // Al buscar se traen todos los de la tela y se ordenan aquí (lib/design-search.ts)
+        const searching = designSearch.trim() !== ""
+        const range = searching ? "" : `[${start}...${end}]`
 
         const query = groq`{
-          "items": *[_type == "imagenSublimada" && isActive != false ${categoryFilter} ${searchFilter}] | order(_createdAt desc) [${start}...${end}] {
+          "items": *[_type == "imagenSublimada" && isActive != false ${categoryFilter}] | order(_createdAt desc) ${range} {
             _id,
             name,
+            ${DESIGN_SEARCH_FIELDS},
             // Alta resolución para la vista previa y el pedido; miniatura nítida para la galería
             "imageUrl": image.asset->url + "?auto=format&w=1200&q=82",
             "thumbUrl": image.asset->url + "?auto=format&w=360&h=360&fit=crop&q=78",
@@ -143,25 +150,36 @@ export function SublimacionWizard({
             subcategory,
             ${ACTIVE_BADGE_PROJECTION}
           },
-          "total": count(*[_type == "imagenSublimada" && isActive != false ${categoryFilter} ${searchFilter}])
+          "total": count(*[_type == "imagenSublimada" && isActive != false ${categoryFilter}])
         }`
 
-        const data = await client.fetch(query, {
-          cat: selectedFabric.designCategory || null,
-          search: designSearch.trim().replace(/\*/g, " ") || null
-        })
+        const cat = selectedFabric.designCategory || null
+        const cached = searching && searchPool.current?.cat === cat ? searchPool.current.items : null
+        const data = cached ? { items: cached, total: 0 } : await client.fetch(query, { cat })
+        if (stale) return
+        const items: any[] = data.items || []
 
-        setDesigns(data.items || [])
-        setTotalDesigns(data.total || 0)
+        if (searching) {
+          searchPool.current = { cat, items }
+          const { matches, similar } = searchDesigns<any>(items, designSearch)
+          setDesigns([...matches, ...similar].slice(start, end))
+          setTotalDesigns(matches.length + similar.length)
+        } else {
+          setDesigns(items)
+          setTotalDesigns(data.total || 0)
+        }
       } catch (err) {
         console.error("Error loading designs:", err)
       } finally {
-        setLoadingDesigns(false)
+        if (!stale) setLoadingDesigns(false)
       }
     }
 
     const timer = setTimeout(fetchDesigns, 300)
-    return () => clearTimeout(timer)
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
   }, [selectedFabric, designPage, designSearch])
 
   // Dropzone for custom upload (ONLY PDF)
@@ -572,7 +590,8 @@ export function SublimacionWizard({
                 <div className="relative w-full sm:w-60">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
                   <Input 
-                    placeholder="Buscar diseño..." 
+                    placeholder="Busca: gatos, corazones, CA-355…"
+                    aria-label="Buscar diseño por nombre, tema o código"
                     className="pl-8 h-9 text-xs font-light bg-background border-border/60"
                     value={designSearch}
                     onChange={(e) => {
@@ -603,7 +622,7 @@ export function SublimacionWizard({
                       <span className="text-[10px] uppercase font-medium text-primary">
                         Diseño elegido
                       </span>
-                      <h4 className="font-medium text-xs sm:text-sm text-foreground">{selectedDesign.name}</h4>
+                      <h4 className="font-medium text-xs sm:text-sm text-foreground">{selectedDesign.title || selectedDesign.name}</h4>
                     </div>
                   </div>
                   <Button 
@@ -646,24 +665,28 @@ export function SublimacionWizard({
                         key={d._id}
                         onClick={() => setSelectedDesign({
                           id: d._id,
-                          name: d.name || 'Diseño',
+                          name: designOrderName(d) || 'Diseño',
+                          title: designTitle(d),
                           imageUrl: d.imageUrl,
                           category: d.category || 'Sublimado',
                           isCustom: false
                         })}
-                        title={d.name || "Diseño"}
+                        title={designTitle(d)}
                         className={`relative group cursor-pointer rounded-xl overflow-hidden border aspect-square bg-muted transition-all ${
                           isSelected ? 'border-primary ring-2 ring-primary/40 scale-95 shadow-sm' : 'border-transparent hover:border-border hover:scale-105'
                         }`}
                       >
                         <Image
                           src={d.thumbUrl || d.imageUrl}
-                          alt={d.name || "Diseño"}
+                          alt={`Diseño sublimado ${designTitle(d)}`}
                           fill
                           className="object-cover"
                           sizes="(max-width: 768px) 33vw, 160px"
                         />
                         <DesignBadge badge={d.badge} badgeStyle={d.badgeStyle} size="xs" />
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-1.5 pb-1 pt-5 text-white">
+                          <p className="text-[10px] font-medium line-clamp-2 leading-tight">{designTitle(d)}</p>
+                        </div>
                         {isSelected && (
                           <div className="absolute inset-0 bg-primary/25 flex items-center justify-center">
                             <div className="bg-primary text-white p-0.5 rounded-full shadow">

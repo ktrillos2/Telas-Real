@@ -2,6 +2,7 @@
 
 import { ACTIVE_BADGE_PROJECTION } from "@/lib/badge"
 import { DesignBadge } from "@/components/design-badge"
+import { DESIGN_SEARCH_FIELDS, designOrderName, designTitle, searchDesigns } from "@/lib/design-search"
 
 import { useState, useEffect, useRef } from "react"
 import { client } from "@/sanity/lib/client"
@@ -44,6 +45,8 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
   }, [])
   const [totalDesigns, setTotalDesigns] = useState(0)
   const [selectedDesignId, setSelectedDesignId] = useState<string | null>(null)
+  // Se guarda completo: al buscar o pasar de página el elegido puede no estar en la lista
+  const [selectedDesign, setSelectedDesign] = useState<any | null>(null)
   // Diseño preseleccionado: se muestra primero aunque esté en otra página de resultados
   const [pinnedDesign, setPinnedDesign] = useState<any | null>(null)
 
@@ -60,6 +63,8 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
   // Bloque que ya llegó del servidor: mientras llega otro se muestran los recuadros de carga
   const [loadedKey, setLoadedKey] = useState("")
   const lastSearchRef = useRef(searchTerm)
+  const searchPool = useRef<{ category?: string; items: any[] } | null>(null)
+  const [searchCount, setSearchCount] = useState({ matches: 0, similar: 0 })
 
   // Fetch Designs
   useEffect(() => {
@@ -70,15 +75,17 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
       try {
         const start = page * ITEMS_PER_PAGE
         const end = start + ITEMS_PER_PAGE
+        // Al buscar se traen todos los de la tela una sola vez y se ordenan aquí (lib/design-search.ts)
+        const searching = searchTerm.trim() !== ""
+        const range = searching ? "" : `[${start}...${end}]`
 
-        const searchFilter = searchTerm ? `&& (name match $search + "*" || category match $search + "*" || subcategory match $search + "*")` : ""
-        
         const query = groq`{
           "items": *[_type == "imagenSublimada" && isActive != false && (
             !defined($category) || $category == "TODOS" || $category == "todos" || lower(category) == lower($category)
-          ) ${searchFilter}] | order(_createdAt desc) [${start}...${end}] {
+          )] | order(_createdAt desc) ${range} {
             _id,
             name,
+            ${DESIGN_SEARCH_FIELDS},
             // Vista grande, carrito y pedido en alta resolución; la galería usa una miniatura nítida
             "imageUrl": image.asset->url + "?auto=format&w=1200&q=82",
             "thumbUrl": image.asset->url + "?auto=format&w=420&h=420&fit=crop&q=78",
@@ -88,18 +95,25 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
           },
           "total": count(*[_type == "imagenSublimada" && isActive != false && (
              !defined($category) || $category == "TODOS" || $category == "todos" || lower(category) == lower($category)
-          ) ${searchFilter}])
+          )])
         }`
 
         // Cada tela muestra solo los diseños de SU categoría (comparación exacta, sin mayúsculas).
         // Antes había un respaldo por palabras y «BRUSH SUBLIMADO» traía también los de «BRUSH STANDARD SUBLIMADO».
-        const data = await client.fetch(query, {
-          search: searchTerm.replace(/\*/g, " "),
-          category: category || null,
-        })
+        const pool = searchPool.current
+        const cached = searching && pool && pool.category === category ? pool.items : null
+        const data = cached ? { items: cached, total: 0 } : await client.fetch(query, { category: category || null })
         if (stale) return
-        setDesigns(data.items)
-        setTotalDesigns(data.total)
+        if (searching) {
+          searchPool.current = { category, items: data.items }
+          const { matches, similar } = searchDesigns<any>(data.items, searchTerm)
+          setDesigns([...matches, ...similar].slice(start, end))
+          setTotalDesigns(matches.length + similar.length)
+          setSearchCount({ matches: matches.length, similar: similar.length })
+        } else {
+          setDesigns(data.items)
+          setTotalDesigns(data.total)
+        }
         setLoadedKey(`${page}|${searchTerm}|${category}`)
       } catch (error) {
         if (stale) return
@@ -116,7 +130,7 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
     lastSearchRef.current = searchTerm
     const timer = setTimeout(() => {
       fetchDesigns()
-    }, searchChanged ? 500 : 0)
+    }, searchChanged ? 350 : 0)
 
     return () => {
       stale = true
@@ -233,7 +247,7 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
     client
       .fetch(
         groq`*[_type == "imagenSublimada" && _id == $id && isActive != false && !(_id in path("drafts.**"))][0]{
-          _id, name, "imageUrl": image.asset->url + "?auto=format&w=1200&q=82",
+          _id, name, ${DESIGN_SEARCH_FIELDS}, "imageUrl": image.asset->url + "?auto=format&w=1200&q=82",
           "thumbUrl": image.asset->url + "?auto=format&w=420&h=420&fit=crop&q=78", category, subcategory, ${ACTIVE_BADGE_PROJECTION}
         }`,
         { id: initialDesignId }
@@ -250,16 +264,12 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialDesignId])
 
-  const displayDesigns =
-    pinnedDesign && page === 0 && !searchTerm
-      ? [pinnedDesign, ...designs.filter((d) => d._id !== pinnedDesign._id)]
-      : designs
-
   const handleSelect = (design: any) => {
     setSelectedDesignId(design._id)
+    setSelectedDesign(design)
     setCustomFile(null)
     setCustomFileName(null)
-    onDesignSelect(design.category || "Sublimado", design.imageUrl, false, design.name)
+    onDesignSelect(design.category || "Sublimado", design.imageUrl, false, designOrderName(design))
   }
 
   const clearSelection = () => {
@@ -280,6 +290,13 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
     pinnedDesign && currentView === 0 && !searchTerm
       ? [pinnedDesign, ...pageDesigns.filter((d) => d._id !== pinnedDesign._id)]
       : pageDesigns
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+  const { matches, similar } = searchCount
+  const searchSummary = matches
+    ? `${plural(matches, "diseño", "diseños")} de «${searchTerm.trim()}»${similar ? ` y ${plural(similar, "parecido", "parecidos")}` : ""}`
+    : similar
+      ? `No hay «${searchTerm.trim()}» exacto en esta tela; estos se parecen`
+      : `No encontramos «${searchTerm.trim()}» en esta tela. Prueba con otra palabra o el código.`
   // Celular: deslizar el dedo también pasa de página
   const touchStartX = useRef<number | null>(null)
 
@@ -301,10 +318,11 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
         </div>
 
         {/* Search */}
-        <div className="relative w-full md:w-64">
+        <div className="relative w-full md:w-72">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Buscar diseño..."
+            placeholder="Busca: gatos, corazones, CA-355…"
+            aria-label="Buscar diseño por nombre, tema o código"
             className="pl-9"
             value={searchTerm}
             onChange={(e) => {
@@ -329,7 +347,7 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
                 <FileText className="h-8 w-8 text-primary" />
               ) : (
                 <Image
-                  src={displayDesigns.find(d => d._id === selectedDesignId)?.thumbUrl || displayDesigns.find(d => d._id === selectedDesignId)?.imageUrl || "/placeholder.svg"}
+                  src={selectedDesign?.thumbUrl || selectedDesign?.imageUrl || "/placeholder.svg"}
                   alt="Diseño elegido"
                   fill
                   className="object-cover"
@@ -339,10 +357,10 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
             </div>
             <div className="flex-1">
               <p className="font-medium text-sm">
-                {selectedDesignId === "custom" ? "Diseño Personalizado" : displayDesigns.find(d => d._id === selectedDesignId)?.name}
+                {selectedDesignId === "custom" ? "Diseño Personalizado" : designTitle(selectedDesign)}
               </p>
               <p className="text-xs text-muted-foreground">
-                {selectedDesignId === "custom" ? customFileName : "Seleccionado de la galería"}
+                {selectedDesignId === "custom" ? customFileName : selectedDesign?.code ? `Código ${selectedDesign.code}` : "Seleccionado de la galería"}
               </p>
             </div>
             <Button variant="ghost" size="icon" onClick={clearSelection}>
@@ -538,7 +556,8 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
           «Anterior / Siguiente» y deslizar el dedo pasan de página, y el contador lo refleja. */}
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
-          {totalPages > 1 ? `Página ${currentView + 1} de ${totalPages} · usa las flechas para ver más` : "Diseños disponibles"}
+          {pageReady && searchTerm.trim() ? <span className="block font-medium text-foreground">{searchSummary}</span> : null}
+          {totalPages > 1 ? `Página ${currentView + 1} de ${totalPages} · usa las flechas para ver más` : searchTerm.trim() ? "" : "Diseños disponibles"}
         </p>
         <div className="flex gap-1.5">
           <button type="button" aria-label="Diseños anteriores" onClick={() => goToPage(-1)} disabled={currentView === 0} className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:border-primary/50 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
@@ -576,7 +595,7 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
             >
               <Image
                 src={design.thumbUrl || design.imageUrl}
-                alt={design.name}
+                alt={`Diseño sublimado ${designTitle(design)}`}
                 fill
                 className="object-cover transition-transform group-hover:scale-105"
                 sizes="(max-width: 768px) 33vw, 160px"
@@ -584,8 +603,8 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
               <DesignBadge badge={design.badge} badgeStyle={design.badgeStyle} size="xs" />
 
               {/* Overlay Info */}
-              <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-center items-center p-1 text-white text-center">
-                <p className="text-[11px] font-medium line-clamp-2 leading-tight">{design.name}</p>
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-1.5 pb-1 pt-5 text-white">
+                <p className="text-[10px] sm:text-[11px] font-medium line-clamp-2 leading-tight">{designTitle(design)}</p>
               </div>
 
               {/* Selected Check */}
