@@ -1,7 +1,7 @@
 # CHANGELOG AI - Telas Real
 
 ## 2026-12-24 — Buscador de diseños sublimados con nombres y palabras SEO
-- Cada diseño (`imagenSublimada`) tiene ahora «Nombre del diseño», «Código», «Tema» y «Palabras de búsqueda», cargados de la «Base SEO Diseños Sublimados» (447 diseños) con `app/api/designs/seo-import`.
+- Cada diseño (`imagenSublimada`) tiene ahora «Nombre del diseño», «Código», «Tema» y «Palabras de búsqueda», cargados de la «Base SEO Diseños Sublimados» (447 filas, 661 publicaciones). La ruta de carga se eliminó al terminar.
 - El buscador de la ficha de producto y de /personalizado busca por todo eso sin importar tildes, plurales ni errores pequeños, y después de las coincidencias muestra los parecidos (`lib/design-search.ts`).
 - La galería muestra el nombre del diseño. Al pedido sigue llegando el nombre del archivo; si no trae el código, se le agrega (`designOrderName`).
 
