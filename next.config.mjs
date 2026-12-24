@@ -85,7 +85,13 @@ const nextConfig = {
       '/shop': '/tienda',
     }
 
+    // Botones de las plantillas de WhatsApp: Meta no acepta enlaces directos a wa.me, así que abren estas rutas.
+    // Las plantillas aprobadas apuntan aquí: no cambiar las rutas. Temporales, para poder cambiar el número.
+    const whatsappSoporte = (texto) => `https://wa.me/573159021516?text=${encodeURIComponent(texto)}`
+
     return [
+      { source: '/ayuda/soporte', destination: whatsappSoporte('Hola, necesito soporte con mi pedido de Telas Real.'), permanent: false },
+      { source: '/ayuda/duda', destination: whatsappSoporte('Hola, tengo una duda sobre mi pedido de Telas Real.'), permanent: false },
       ...Object.entries(legacy).map(([source, destination]) => ({
         source,
         destination,

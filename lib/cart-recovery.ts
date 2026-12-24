@@ -154,8 +154,8 @@ export function ecommerceChatLink(phone: string, orderNumber?: string, coupon?: 
 function sendRecoveryTemplate(phone: string, order: any, step: RecoveryStep, v: Record<string, string>) {
   const message = { phone, reference: `${order.orderNumber || order._id}-r${step}` }
   return v.cupon
-    ? sendKtTemplate({ ...message, template: "telasreal_carrito_descuento", values: [v.nombre, v.descuento, v.cupon, v.link] })
-    : sendKtTemplate({ ...message, template: "telasreal_carrito_recordatorio", values: [v.nombre, v.total, v.link] })
+    ? sendKtTemplate({ ...message, template: "telasreal_carrito_descuento", withButtons: "telasreal_carrito_descuento_v2", values: [v.nombre, v.descuento, v.cupon, v.link] })
+    : sendKtTemplate({ ...message, template: "telasreal_carrito_recordatorio", withButtons: "telasreal_carrito_recordatorio_v2", values: [v.nombre, v.total, v.link] })
 }
 
 export async function sendRecovery(order: any, step: RecoveryStep, settings: RecoverySettings) {

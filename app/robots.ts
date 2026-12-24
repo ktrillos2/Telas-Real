@@ -14,6 +14,8 @@ const PRIVATE_PATHS = [
     '/register',
     '/change-password',
     '/confirmation',
+    '/pedido/',
+    '/ayuda/',
 ]
 
 export default function robots(): MetadataRoute.Robots {
