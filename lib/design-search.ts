@@ -26,7 +26,7 @@ const normalize = (s: unknown) =>
 
 /** Raíz igual para singular y plural: gatos/gato → gato, corazones/corazón → corazon, dulces/dulce → dulz, peces/pez → pez */
 const stem = (w: string) =>
-  w.length < 4 || /\d/.test(w) ? w : w.replace(/s$/, "").replace(/e$/, "").replace(/c$/, "z")
+  w.length < 4 || /\d/.test(w) ? w : w.replace(/s$/, "").replace(/(?<=...)e$/, "").replace(/c$/, "z")
 
 const STOPWORDS = new Set(["de", "del", "la", "las", "el", "los", "con", "y", "en", "a", "un", "una", "para", "por", "tela", "telas", "diseno", "disenos", "estampado", "estampados"].map(stem))
 // Fondo y colores afinan la búsqueda, pero solos no hacen que dos diseños se parezcan
