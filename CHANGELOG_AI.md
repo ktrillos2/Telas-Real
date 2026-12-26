@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-26 — Galería de diseños: sin extensión del archivo
+- Los diseños sin «Nombre del diseño» muestran el del archivo sin «.webp», «.jpg» ni «(1)» (`designTitle`). Al pedido sigue llegando el nombre completo.
+
 ## 2026-12-24 — Buscador de diseños sublimados con nombres y palabras SEO
 - Cada diseño (`imagenSublimada`) tiene ahora «Nombre del diseño», «Código», «Tema» y «Palabras de búsqueda», cargados de la «Base SEO Diseños Sublimados» (447 filas, 661 publicaciones). La ruta de carga se eliminó al terminar.
 - El buscador de la ficha de producto y de /personalizado busca por todo eso sin importar tildes, plurales ni errores pequeños, y después de las coincidencias muestra los parecidos (`lib/design-search.ts`).

@@ -120,8 +120,16 @@ export function searchDesigns<T extends SearchableDesign>(designs: T[], search: 
   return { matches, similar }
 }
 
-/** Nombre que ve el cliente: «Abejas y girasoles», o el nombre del archivo si aún no tiene */
-export const designTitle = (d?: SearchableDesign | null): string => d?.title || d?.name || "Diseño"
+/** Nombre que ve el cliente: «Abejas y girasoles», o el del archivo sin extensión ni «(1)» si aún no tiene */
+export const designTitle = (d?: SearchableDesign | null): string =>
+  d?.title ||
+  (d?.name || "")
+    .replace(/[\u200B-\u200D\u2060-\u2064\uFEFF]/g, "")
+    .trim()
+    .replace(/\.(jpe?g|png|webp|gif|avif|tiff?)$/i, "")
+    .replace(/(\s*-?\s*copia|\s*\(\d+\)|~\d+)+$/i, "")
+    .trim() ||
+  "Diseño"
 
 /**
  * Nombre que llega al carrito y al pedido: el del archivo, como siempre (con él se despacha).
