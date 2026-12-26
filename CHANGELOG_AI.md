@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-26 — Admin: nombre, código, tema y palabras de cada diseño en una sola ventana
+- «Diseños sublimados» → «Editar» (`BulkEditSublimados.tsx`) permite cambiar lo que ve y busca el cliente; antes solo el nombre del archivo. Filtro «Sin nombre para el cliente» y búsqueda sin tildes.
+- Delantales y manteles con nombre, tema y palabras de búsqueda (no venían en el Excel).
+
 ## 2026-12-26 — Galería de diseños: sin extensión del archivo
 - Los diseños sin «Nombre del diseño» muestran el del archivo sin «.webp», «.jpg» ni «(1)» (`designTitle`). Al pedido sigue llegando el nombre completo.
 

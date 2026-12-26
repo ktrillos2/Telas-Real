@@ -42,6 +42,16 @@ export const slugify = (text: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)+/g, '');
 
+// Para buscar sin importar tildes ni mayúsculas
+const plain = (text: unknown) => String(text ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+// Lo que usa la tienda para mostrar y encontrar un diseño (las palabras se escriben separadas por coma)
+const EMPTY_SEARCH_DATA = { title: '', code: '', theme: '', keywords: '' };
+
+const fieldStyle: React.CSSProperties = { width: '100%', padding: '10px 12px', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', color: '#111827', backgroundColor: 'white', boxSizing: 'border-box', fontSize: '0.9rem' };
+const labelStyle: React.CSSProperties = { display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4b5563', marginBottom: '6px', textTransform: 'uppercase' };
+const hintStyle: React.CSSProperties = { display: 'block', fontSize: '0.75rem', color: '#6b7280', marginTop: '4px' };
+
 interface CategoryItem {
   _id?: string;
   name: string;
@@ -58,7 +68,7 @@ export function BulkEditSublimados() {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [subcategoryFilter, setSubcategoryFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'' | 'active' | 'inactive' | 'hidden'>('');
+  const [statusFilter, setStatusFilter] = useState<'' | 'active' | 'inactive' | 'hidden' | 'untitled'>('');
   const [selectedDesigns, setSelectedDesigns] = useState<string[]>([]);
   
   // New category creation in management card
@@ -96,6 +106,7 @@ export function BulkEditSublimados() {
   // Single design edit modal state
   const [designToEdit, setDesignToEdit] = useState<any | null>(null);
   const [editDesignName, setEditDesignName] = useState('');
+  const [editSearchData, setEditSearchData] = useState(EMPTY_SEARCH_DATA);
   const [editDesignCategory, setEditDesignCategory] = useState('');
   const [editDesignCustomCategory, setEditDesignCustomCategory] = useState('');
   const [editDesignSubcategory, setEditDesignSubcategory] = useState('');
@@ -113,6 +124,13 @@ export function BulkEditSublimados() {
     });
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [designs]);
+
+  // Temas ya usados, para escribirlos siempre igual
+  const uniqueThemes = useMemo(
+    () => Array.from(new Set(designs.map((d: any) => String(d.theme || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
+    [designs]
+  );
+  const untitledCount = useMemo(() => designs.filter((d: any) => !d.title?.trim()).length, [designs]);
 
   // Ids de los diseños de una categoría (comparando sin espacios sobrantes ni mayúsculas)
   const findDesignIdsByCategory = async (name: string): Promise<string[]> => {
@@ -733,6 +751,12 @@ export function BulkEditSublimados() {
   const handleOpenEditDesign = (design: any) => {
     setDesignToEdit(design);
     setEditDesignName(design.name || '');
+    setEditSearchData({
+      title: design.title || '',
+      code: design.code || '',
+      theme: design.theme || '',
+      keywords: (design.keywords || []).join(', '),
+    });
     
     const cat = design.category || '';
     if (categories.some(c => c.name.toUpperCase() === cat.toUpperCase())) {
@@ -802,13 +826,24 @@ export function BulkEditSublimados() {
         patchObj.subcategory = finalSubcategory;
       }
 
+      // Nombre, código, tema y palabras: lo que queda vacío se quita
+      const emptyFields: string[] = [];
+      (['title', 'code', 'theme'] as const).forEach((key) => {
+        const value = editSearchData[key].trim();
+        if (value) patchObj[key] = value;
+        else emptyFields.push(key);
+      });
+      const keywords = Array.from(new Set(editSearchData.keywords.split(/[,;\n]/).map((w) => w.trim()).filter(Boolean)));
+      if (keywords.length > 0) patchObj.keywords = keywords;
+      else emptyFields.push('keywords');
+
       const shouldUnsetCategory = !finalCategory;
       const shouldUnsetSubcategory = !finalSubcategory;
 
       const applyPatch = (targetId: string) => {
         tx.patch(targetId, p => {
           p.set(patchObj);
-          const unsetFields: string[] = [];
+          const unsetFields: string[] = [...emptyFields];
           if (shouldUnsetCategory) unsetFields.push('category');
           if (shouldUnsetSubcategory) unsetFields.push('subcategory');
           if (unsetFields.length > 0) {
@@ -852,11 +887,10 @@ export function BulkEditSublimados() {
   // Filtered designs
   const filteredDesigns = useMemo(() => {
     return designs.filter(p => {
-      const matchesSearch = search === '' || 
-        [p.name, p.title, p.code, p.theme, ...(p.keywords || [])].some((v) => v && String(v).toLowerCase().includes(search.toLowerCase())) ||
-        (p.category && p.category.toLowerCase().includes(search.toLowerCase())) ||
-        (p.subcategory && p.subcategory.toLowerCase().includes(search.toLowerCase()));
-      
+      const term = plain(search.trim());
+      const matchesSearch = !term ||
+        [p.name, p.title, p.code, p.theme, p.category, p.subcategory, ...(p.keywords || [])].some((v) => plain(v).includes(term));
+
       const matchesCategory = categoryFilter === '' || normCat(p.category) === normCat(categoryFilter);
 
       const matchesSubcategory = subcategoryFilter === '' ||
@@ -868,7 +902,8 @@ export function BulkEditSublimados() {
       const isActive = p.isActive !== false;
       const matchesStatus =
         statusFilter === '' ||
-        (statusFilter === 'hidden' ? isActive && !(p as any).webVisible && (p as any).hasPendingDraft : statusFilter === 'active' ? isActive : !isActive);
+        (statusFilter === 'untitled' && !p.title?.trim()) ||
+        (statusFilter === 'hidden' ? isActive && !(p as any).webVisible && (p as any).hasPendingDraft : statusFilter === 'active' ? isActive : statusFilter === 'inactive' && !isActive);
 
       return matchesSearch && matchesCategory && matchesSubcategory && matchesStatus;
     });
@@ -1388,13 +1423,14 @@ export function BulkEditSublimados() {
             {/* Status filter */}
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as '' | 'active' | 'inactive' | 'hidden')}
+              onChange={(e) => setStatusFilter(e.target.value as '' | 'active' | 'inactive' | 'hidden' | 'untitled')}
               aria-label="Filtrar por estado"
               style={{ padding: '10px 12px', borderRadius: '6px', border: '1px solid #e5e7eb', outline: 'none', color: '#374151', backgroundColor: 'white', fontSize: '0.875rem' }}
             >
               <option value="">Todos los Estados ({designs.length})</option>
               <option value="active">Activos ({activeCount})</option>
               <option value="inactive">Inactivos ({designs.length - activeCount})</option>
+              <option value="untitled">Sin nombre para el cliente ({untitledCount})</option>
               <option value="hidden">No visibles en la tienda ({hiddenOnWeb.length})</option>
             </select>
 
@@ -1402,7 +1438,7 @@ export function BulkEditSublimados() {
             <div style={{ position: 'relative', width: '260px' }}>
               <input 
                 type="text" 
-                placeholder="Buscar por nombre, categoría o subcategoría..." 
+                placeholder="Buscar por nombre, código, tema..." 
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 style={{ width: '100%', padding: '10px 12px', paddingLeft: '36px', borderRadius: '6px', border: '1px solid #e5e7eb', outline: 'none', color: '#374151', boxSizing: 'border-box', fontSize: '0.875rem' }}
@@ -1472,7 +1508,10 @@ export function BulkEditSublimados() {
                         )}
                       </td>
                       <td style={{ padding: '12px', fontWeight: 500, color: '#111827' }}>
-                        {p.title ? `${p.title} · ` : ''}{p.name || 'Sin nombre'} {p._id.startsWith('drafts.') && <span style={{fontSize: '10px', color: '#ef4444', backgroundColor: '#fee2e2', padding: '2px 4px', borderRadius: '4px', marginLeft: '8px'}}>Borrador</span>}
+                        {p.title || <span style={{ color: '#b45309' }}>Sin nombre para el cliente</span>} {p._id.startsWith('drafts.') && <span style={{fontSize: '10px', color: '#ef4444', backgroundColor: '#fee2e2', padding: '2px 4px', borderRadius: '4px', marginLeft: '8px'}}>Borrador</span>}
+                        <span style={{ display: 'block', marginTop: '4px', fontSize: '0.8rem', fontWeight: 400, color: '#6b7280' }}>
+                          {[p.code && `Código ${p.code}`, p.theme && `Tema ${p.theme}`, `Archivo ${p.name || 'sin nombre'}`].filter(Boolean).join(' · ')}
+                        </span>
                       </td>
                       <td style={{ padding: '12px', color: '#374151' }}>
                         {p.category ? (
@@ -1757,7 +1796,7 @@ export function BulkEditSublimados() {
                   />
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontSize: '0.9rem', fontWeight: 600, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {designToEdit.name || 'Sin nombre'}
+                      {designToEdit.title || designToEdit.name || 'Sin nombre'}
                     </div>
                     <div style={{ fontSize: '0.75rem', color: '#6b7280', marginTop: '2px' }}>
                       ID: {designToEdit._id}
@@ -1766,18 +1805,40 @@ export function BulkEditSublimados() {
                 </div>
               )}
 
-              {/* Nombre */}
+              {/* Lo que ve y busca el cliente */}
               <div style={{ marginBottom: '14px' }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#4b5563', marginBottom: '6px', textTransform: 'uppercase' }}>
-                  Nombre del Archivo / Diseño
-                </label>
-                <input 
-                  type="text" 
-                  required
-                  value={editDesignName}
-                  onChange={(e) => setEditDesignName(e.target.value)}
-                  style={{ width: '100%', padding: '10px 12px', borderRadius: '6px', border: '1px solid #d1d5db', outline: 'none', color: '#111827', boxSizing: 'border-box', fontSize: '0.9rem' }}
-                />
+                <label htmlFor="diseno-title" style={labelStyle}>Nombre del diseño</label>
+                <input id="diseno-title" type="text" placeholder="Ej: Abejas y girasoles" value={editSearchData.title} onChange={(e) => setEditSearchData({ ...editSearchData, title: e.target.value })} style={fieldStyle} />
+                <span style={hintStyle}>El que ve el cliente en la galería y en el buscador.</span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '14px', marginBottom: '14px' }}>
+                <div>
+                  <label htmlFor="diseno-code" style={labelStyle}>Código</label>
+                  <input id="diseno-code" type="text" placeholder="Ej: CA-355" value={editSearchData.code} onChange={(e) => setEditSearchData({ ...editSearchData, code: e.target.value })} style={fieldStyle} />
+                  <span style={hintStyle}>Llega en el pedido junto al archivo.</span>
+                </div>
+                <div>
+                  <label htmlFor="diseno-theme" style={labelStyle}>Tema</label>
+                  <input id="diseno-theme" type="text" list="diseno-temas" placeholder="Ej: Gatos" value={editSearchData.theme} onChange={(e) => setEditSearchData({ ...editSearchData, theme: e.target.value })} style={fieldStyle} />
+                  <datalist id="diseno-temas">
+                    {uniqueThemes.map((theme) => <option key={theme} value={theme} />)}
+                  </datalist>
+                  <span style={hintStyle}>Agrupa los parecidos. Elige uno de la lista si ya existe.</span>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: '14px' }}>
+                <label htmlFor="diseno-keywords" style={labelStyle}>Palabras de búsqueda</label>
+                <textarea id="diseno-keywords" rows={2} placeholder="Ej: abejas, abejitas, miel, girasoles" value={editSearchData.keywords} onChange={(e) => setEditSearchData({ ...editSearchData, keywords: e.target.value })} style={{ ...fieldStyle, resize: 'vertical', fontFamily: 'inherit' }} />
+                <span style={hintStyle}>Otras formas en que lo buscaría un cliente, separadas por coma.</span>
+              </div>
+
+              {/* Archivo */}
+              <div style={{ marginBottom: '14px' }}>
+                <label htmlFor="diseno-name" style={labelStyle}>Nombre del archivo</label>
+                <input id="diseno-name" type="text" required value={editDesignName} onChange={(e) => setEditDesignName(e.target.value)} style={fieldStyle} />
+                <span style={hintStyle}>Llega al pedido y con él se despacha. El cliente no lo ve si hay nombre del diseño.</span>
               </div>
 
               {/* Categoría */}

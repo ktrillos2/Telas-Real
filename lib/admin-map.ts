@@ -465,6 +465,20 @@ export const ADMIN_MAP: AdminEntry[] = [
     tip: "En la misma herramienta está «Etiqueta de los diseños» para ponerles NUEVO, HALLOWEEN, TOP…",
   },
   {
+    id: "disenos-nombres",
+    section: "disenos",
+    title: "Cambiar el nombre, código, tema o palabras de búsqueda de un diseño",
+    path: "bulk-edit-sublimados",
+    route: "Barra de arriba → Diseños sublimados → Listado de Diseños Sublimados",
+    keywords: ["nombre del diseno", "cambiar nombre de diseno", "codigo del diseno", "tema del diseno", "palabras de busqueda", "buscador de disenos", "disenos sin nombre", "renombrar diseno"],
+    steps: [
+      "Busca el diseño en el listado. Para ver los que faltan, elige «Sin nombre para el cliente» en el filtro de estados.",
+      "Pulsa «Editar» y cambia «Nombre del diseño», «Código», «Tema» o «Palabras de búsqueda» (separadas por coma).",
+      "Pulsa «Guardar Cambios»: queda publicado de una vez.",
+    ],
+    tip: "«Nombre del archivo» es el que llega al pedido: cámbialo solo si también cambia para despacho.",
+  },
+  {
     id: "diseno-etiqueta",
     section: "disenos",
     title: "Poner una etiqueta (badge / tag) a diseños sublimados",
