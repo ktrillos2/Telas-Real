@@ -130,7 +130,7 @@ export function BulkEditSublimados() {
     () => Array.from(new Set(designs.map((d: any) => String(d.theme || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
     [designs]
   );
-  const untitledCount = useMemo(() => designs.filter((d: any) => !d.title?.trim()).length, [designs]);
+  const untitledCount = useMemo(() => designs.filter((d: any) => d.isActive !== false && !d.title?.trim()).length, [designs]);
 
   // Ids de los diseños de una categoría (comparando sin espacios sobrantes ni mayúsculas)
   const findDesignIdsByCategory = async (name: string): Promise<string[]> => {
@@ -245,6 +245,11 @@ export function BulkEditSublimados() {
         const published = publishedById.get(id);
         return {
           ...doc,
+          // Un borrador antiguo puede no tener estos datos: se toman del publicado para no borrarlos al guardar
+          title: doc.title ?? published?.title,
+          code: doc.code ?? published?.code,
+          theme: doc.theme ?? published?.theme,
+          keywords: doc.keywords ?? published?.keywords,
           webVisible: Boolean(published && published.isActive !== false && published.imageUrl),
           hasPendingDraft: doc._id.startsWith('drafts.'),
           neverPublished: !published,
@@ -902,7 +907,7 @@ export function BulkEditSublimados() {
       const isActive = p.isActive !== false;
       const matchesStatus =
         statusFilter === '' ||
-        (statusFilter === 'untitled' && !p.title?.trim()) ||
+        (statusFilter === 'untitled' && isActive && !p.title?.trim()) ||
         (statusFilter === 'hidden' ? isActive && !(p as any).webVisible && (p as any).hasPendingDraft : statusFilter === 'active' ? isActive : statusFilter === 'inactive' && !isActive);
 
       return matchesSearch && matchesCategory && matchesSubcategory && matchesStatus;
@@ -1430,7 +1435,7 @@ export function BulkEditSublimados() {
               <option value="">Todos los Estados ({designs.length})</option>
               <option value="active">Activos ({activeCount})</option>
               <option value="inactive">Inactivos ({designs.length - activeCount})</option>
-              <option value="untitled">Sin nombre para el cliente ({untitledCount})</option>
+              <option value="untitled">Activos sin nombre para el cliente ({untitledCount})</option>
               <option value="hidden">No visibles en la tienda ({hiddenOnWeb.length})</option>
             </select>
 

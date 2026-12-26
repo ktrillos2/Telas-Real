@@ -472,7 +472,7 @@ export const ADMIN_MAP: AdminEntry[] = [
     route: "Barra de arriba → Diseños sublimados → Listado de Diseños Sublimados",
     keywords: ["nombre del diseno", "cambiar nombre de diseno", "codigo del diseno", "tema del diseno", "palabras de busqueda", "buscador de disenos", "disenos sin nombre", "renombrar diseno"],
     steps: [
-      "Busca el diseño en el listado. Para ver los que faltan, elige «Sin nombre para el cliente» en el filtro de estados.",
+      "Busca el diseño en el listado. Para ver los que faltan, elige «Activos sin nombre para el cliente» en el filtro de estados.",
       "Pulsa «Editar» y cambia «Nombre del diseño», «Código», «Tema» o «Palabras de búsqueda» (separadas por coma).",
       "Pulsa «Guardar Cambios»: queda publicado de una vez.",
     ],
