@@ -2,7 +2,7 @@
 
 import { ACTIVE_BADGE_PROJECTION } from "@/lib/badge"
 import { DesignBadge } from "@/components/design-badge"
-import { DESIGN_SEARCH_FIELDS, designOrderName, designTitle, searchDesigns } from "@/lib/design-search"
+import { DESIGN_SEARCH_FIELDS, SEARCH_POOL_MS, designOrderName, designTitle, searchDesigns } from "@/lib/design-search"
 
 import { useState, useEffect, useRef } from "react"
 import { client } from "@/sanity/lib/client"
@@ -63,7 +63,7 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
   // Bloque que ya llegó del servidor: mientras llega otro se muestran los recuadros de carga
   const [loadedKey, setLoadedKey] = useState("")
   const lastSearchRef = useRef(searchTerm)
-  const searchPool = useRef<{ category?: string; items: any[] } | null>(null)
+  const searchPool = useRef<{ category?: string; items: any[]; at: number } | null>(null)
   const [searchCount, setSearchCount] = useState({ matches: 0, similar: 0 })
 
   // Fetch Designs
@@ -101,11 +101,11 @@ export function DesignSelector({ onDesignSelect, category, initialDesignId }: De
         // Cada tela muestra solo los diseños de SU categoría (comparación exacta, sin mayúsculas).
         // Antes había un respaldo por palabras y «BRUSH SUBLIMADO» traía también los de «BRUSH STANDARD SUBLIMADO».
         const pool = searchPool.current
-        const cached = searching && pool && pool.category === category ? pool.items : null
+        const cached = searching && pool && pool.category === category && Date.now() - pool.at < SEARCH_POOL_MS ? pool.items : null
         const data = cached ? { items: cached, total: 0 } : await client.fetch(query, { category: category || null })
         if (stale) return
         if (searching) {
-          searchPool.current = { category, items: data.items }
+          if (!cached) searchPool.current = { category, items: data.items, at: Date.now() }
           const { matches, similar } = searchDesigns<any>(data.items, searchTerm)
           setDesigns([...matches, ...similar].slice(start, end))
           setTotalDesigns(matches.length + similar.length)

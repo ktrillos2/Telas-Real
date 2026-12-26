@@ -15,10 +15,6 @@ export interface SearchableDesign {
 /** Campos que necesita el buscador, para las consultas a Sanity */
 export const DESIGN_SEARCH_FIELDS = `title, code, theme, keywords`
 
-const STOPWORDS = new Set(["de", "del", "la", "las", "el", "los", "con", "y", "en", "a", "un", "una", "para", "por", "tela", "telas", "diseno", "disenos", "estampado", "estampados"])
-
-// Fondo y colores afinan la búsqueda, pero solos no hacen que dos diseños se parezcan
-const WEAK = new Set(["fondo", "color", "colore", "blanco", "blanca", "negro", "negra", "rojo", "roja", "rosado", "rosada", "rosa", "azul", "azule", "verde", "amarillo", "amarilla", "beige", "gris", "gri", "cafe", "lila", "morado", "morada", "naranja", "fucsia", "crema", "claro", "clara", "oscuro", "oscura", "pastel", "grande", "pequeno", "pequena"])
 const MAX_SIMILAR = 48
 
 const normalize = (s: unknown) =>
@@ -28,12 +24,14 @@ const normalize = (s: unknown) =>
     .replace(/[\u0300-\u036f\u200B-\u200D\u2060-\u2064\uFEFF]/g, "")
     .replace(/\.(jpe?g|png|webp)$/, "")
 
-/** Singular aproximado: gatos → gato, corazones → corazon, cerezas → cereza */
-const stem = (w: string) => {
-  if (w.length < 4 || /\d/.test(w)) return w
-  if (/[^aeiou]es$/.test(w)) return w.slice(0, -2)
-  return w.replace(/s$/, "")
-}
+/** Raíz igual para singular y plural: gatos/gato → gato, corazones/corazón → corazon, dulces/dulce → dulz, peces/pez → pez */
+const stem = (w: string) =>
+  w.length < 4 || /\d/.test(w) ? w : w.replace(/s$/, "").replace(/e$/, "").replace(/c$/, "z")
+
+const STOPWORDS = new Set(["de", "del", "la", "las", "el", "los", "con", "y", "en", "a", "un", "una", "para", "por", "tela", "telas", "diseno", "disenos", "estampado", "estampados"].map(stem))
+// Fondo y colores afinan la búsqueda, pero solos no hacen que dos diseños se parezcan
+const WEAK = new Set(["fondo", "color", "blanco", "blanca", "negro", "negra", "rojo", "roja", "rosado", "rosada", "rosa", "azul", "verde", "amarillo", "amarilla", "beige", "gris", "cafe", "lila", "morado", "morada", "naranja", "fucsia", "crema", "claro", "clara", "oscuro", "oscura", "pastel", "grande", "pequeno", "pequena"].map(stem))
+
 const words = (s: unknown) => normalize(s).split(/[^a-z0-9]+/).filter(Boolean).map(stem)
 const compact = (s: unknown) => normalize(s).replace(/[^a-z0-9]/g, "")
 
@@ -75,6 +73,9 @@ function wordScore(index: ReturnType<typeof indexDesign>, word: string, fuzzy: b
   return best
 }
 
+/** Cuánto se reutiliza la lista ya descargada: así una página abierta no muestra diseños ya desactivados */
+export const SEARCH_POOL_MS = 60_000
+
 export function searchDesigns<T extends SearchableDesign>(designs: T[], search: string): { matches: T[]; similar: T[] } {
   const terms = words(search).filter((w) => !STOPWORDS.has(w))
   if (!terms.length) return { matches: designs, similar: [] }
@@ -88,7 +89,13 @@ export function searchDesigns<T extends SearchableDesign>(designs: T[], search: 
     found = indexed
       .map(({ design, index }) => ({
         design,
-        score: index.code === code ? 3 : index.code.startsWith(code) ? 2 : code.length >= 3 && (index.code.includes(code) || index.file.includes(code)) ? 1 : 0,
+        score:
+          index.code === code ? 4
+          : index.code.startsWith(code) ? 3
+          : code.length >= 3 && (index.code.includes(code) || index.file.includes(code)) ? 2
+          // «2026» también está en un nombre como «Navidad 2026»
+          : terms.every((t) => index.fields.slice(0, 3).some(([list]) => list.includes(t))) ? 1
+          : 0,
       }))
       .filter((x) => x.score > 0)
   }

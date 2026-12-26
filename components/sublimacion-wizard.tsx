@@ -2,7 +2,7 @@
 
 import { ACTIVE_BADGE_PROJECTION } from "@/lib/badge"
 import { DesignBadge } from "@/components/design-badge"
-import { DESIGN_SEARCH_FIELDS, designOrderName, designTitle, searchDesigns } from "@/lib/design-search"
+import { DESIGN_SEARCH_FIELDS, SEARCH_POOL_MS, designOrderName, designTitle, searchDesigns } from "@/lib/design-search"
 
 import { useState, useEffect, useMemo, useRef } from "react"
 import { useEventSalePrice } from "@/lib/hooks/use-event-price"
@@ -71,7 +71,7 @@ export function SublimacionWizard({
   const [designs, setDesigns] = useState<any[]>([])
   const [loadingDesigns, setLoadingDesigns] = useState(false)
   const [designSearch, setDesignSearch] = useState("")
-  const searchPool = useRef<{ cat: string | null; items: any[] } | null>(null)
+  const searchPool = useRef<{ cat: string | null; items: any[]; at: number } | null>(null)
   const [designPage, setDesignPage] = useState(0)
   const [totalDesigns, setTotalDesigns] = useState(0)
   const [selectedDesign, setSelectedDesign] = useState<{
@@ -154,13 +154,14 @@ export function SublimacionWizard({
         }`
 
         const cat = selectedFabric.designCategory || null
-        const cached = searching && searchPool.current?.cat === cat ? searchPool.current.items : null
+        const pool = searchPool.current
+        const cached = searching && pool && pool.cat === cat && Date.now() - pool.at < SEARCH_POOL_MS ? pool.items : null
         const data = cached ? { items: cached, total: 0 } : await client.fetch(query, { cat })
         if (stale) return
         const items: any[] = data.items || []
 
         if (searching) {
-          searchPool.current = { cat, items }
+          if (!cached) searchPool.current = { cat, items, at: Date.now() }
           const { matches, similar } = searchDesigns<any>(items, designSearch)
           setDesigns([...matches, ...similar].slice(start, end))
           setTotalDesigns(matches.length + similar.length)
