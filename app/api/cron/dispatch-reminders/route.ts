@@ -158,6 +158,7 @@ async function handleDispatchReminders(req: Request) {
       total,
       shippingAddress,
       items[]{
+        productSlug,
         name,
         quantity,
         price,
@@ -262,7 +263,7 @@ async function handleDispatchReminders(req: Request) {
           name: it.name || it.title || 'Producto',
           quantity: it.quantity || 1,
           price: it.price || 0,
-          unit: it.unit || (isUnitProduct({ name: it.name }) ? 'und' : 'm'),
+          unit: it.unit || (isUnitProduct({ name: it.name || it.title, slug: it.productSlug }) ? 'und' : 'm'),
         })),
       };
     });

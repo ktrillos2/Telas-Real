@@ -24,6 +24,7 @@ export interface OrderReceiptItem {
     quantity: number;
     price: string;
     image?: string;
+    productSlug?: string;
     designName?: string;
     isCustom?: boolean;
     customDesignUrl?: string;
@@ -294,7 +295,7 @@ export const OrderReceiptEmail = ({
 
                                                 <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" }}>
                                                     <span style={{ display: "inline-block", backgroundColor: "#f1f5f9", color: "#475569", fontSize: "11px", fontWeight: 600, padding: "2px 8px", borderRadius: "4px" }}>
-                                                        {isUnitProduct({ name: item.name }) ? 'Unidades' : 'Metros / Cant'}: {item.quantity}
+                                                        {isUnitProduct({ name: item.name, slug: item.productSlug }) ? 'Unidades' : 'Metros / Cant'}: {item.quantity}
                                                     </span>
 
                                                     {item.designName && (

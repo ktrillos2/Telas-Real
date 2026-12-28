@@ -211,6 +211,7 @@ export async function sendRecovery(order: any, step: RecoveryStep, settings: Rec
         quantity: it.quantity || 1,
         price: it.price || 0,
         image: it.image || undefined,
+        productSlug: it.productSlug || undefined,
         designName: it.designName || undefined,
       })),
       total: order.total || 0,

@@ -85,6 +85,7 @@ export async function sendOrderEmail(order: any, status: string, messageOverride
             quantity: item.quantity,
             price: `$${Number(item.total || 0).toLocaleString('es-CO')}`,
             image: typeof item.image === 'string' ? item.image : item.image?.src || undefined,
+            productSlug: item.productSlug,
             designName: item.designName,
             isCustom: item.isCustom,
             customDesignUrl: item.customDesignUrl || item.designUrl,
@@ -254,6 +255,7 @@ export async function sendAbandonedCartEmail(params: {
         quantity: number;
         price: number | string;
         image?: string;
+        productSlug?: string;
         designName?: string;
     }>;
     subtotal?: number | string;

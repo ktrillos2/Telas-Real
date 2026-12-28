@@ -23,6 +23,7 @@ export interface AbandonedCartItem {
     quantity: number;
     price: string | number;
     image?: string;
+    productSlug?: string;
     designName?: string;
     isCustom?: boolean;
 }
@@ -153,7 +154,7 @@ export const AbandonedCartEmail = ({
                                                         </Text>
                                                     )}
                                                     <Text style={{ fontSize: '12px', color: '#64748b', margin: 0 }}>
-                                                        Cantidad: <strong style={{ color: '#334155' }}>{item.quantity} {isUnitProduct({ name: item.name }) ? 'unidad(es)' : 'metro(s)'}</strong>
+                                                        Cantidad: <strong style={{ color: '#334155' }}>{item.quantity} {isUnitProduct({ name: item.name, slug: item.productSlug }) ? 'unidad(es)' : 'metro(s)'}</strong>
                                                     </Text>
                                                 </td>
                                                 <td style={{ padding: '10px 0', verticalAlign: 'middle', textAlign: 'right', whiteSpace: 'nowrap' }}>
