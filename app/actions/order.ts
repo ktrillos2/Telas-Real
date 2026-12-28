@@ -14,7 +14,8 @@ import { isUnitProduct } from "@/lib/utils";
 import { after } from "next/server";
 import { sendOrderWhatsAppOnce, type OrderWhatsAppKind } from "@/lib/whatsapp/order-notifications";
 import { deductInventoryOnce } from "@/lib/inventory";
-import { claimOrderFlag, releaseOrderFlag } from "@/lib/order-flags";
+import { claimReceivedEmail } from "@/lib/order-flags";
+import { receivedEmailContent } from "@/lib/received-email";
 import { sendOpenAIConversionOnce } from "@/lib/openai-ads";
 import { readGaIdentity, sendGA4PurchaseOnce, isGA4ServerPurchaseEnabled } from "@/lib/ga4";
 import { isValidOrderAccessToken } from "@/lib/order-link";
@@ -592,15 +593,16 @@ export async function createOrder(
             shippingCost: orderDoc.shippingCost
         };
 
-        // Aviso de pedido recibido una sola vez por pedido (al reintentar el pago con Wompi se reutiliza
-        // el mismo pedido y antes se repetía el correo)
-        if (await claimOrderFlag(createdOrder._id, 'receivedEmailSent')) {
+        // Al reintentar el pago con Wompi se reutiliza el mismo pedido: el aviso solo se repite, como
+        // "actualizado", si cambiaron los productos o el total
+        const receivedEmail = await claimReceivedEmail(createdOrder._id, receivedEmailContent(orderDoc.items, orderDoc.total), paymentMethod);
+        if (receivedEmail) {
             try {
-                const receivedResult: any = await sendOrderEmail(emailOrder as any, 'pending');
-                if (!receivedResult?.success) await releaseOrderFlag(createdOrder._id, 'receivedEmailSent');
+                const receivedResult: any = await sendOrderEmail({ ...emailOrder, contentUpdated: receivedEmail.kind === 'updated' }, 'pending');
+                if (!receivedResult?.success) await receivedEmail.release();
             } catch (emailErr) {
                 console.error("Failed to send initial email:", emailErr);
-                await releaseOrderFlag(createdOrder._id, 'receivedEmailSent');
+                await receivedEmail.release();
             }
         }
 

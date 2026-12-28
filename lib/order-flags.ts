@@ -1,5 +1,6 @@
 import { createClient } from "next-sanity"
 import { apiVersion, dataset, projectId } from "@/sanity/env"
+import { receivedEmailKind } from "@/lib/received-email"
 
 /**
  * Marcas "una sola vez" en el pedido (ej. confirmationEmailSent). Varios procesos pueden intentar
@@ -31,4 +32,27 @@ export async function releaseOrderFlag(rawOrderId: string, flag: string): Promis
   const orderId = String(rawOrderId || "").replace(/^drafts\./, "")
   if (!orderId) return
   await client.patch(orderId).set({ [flag]: false }).commit().catch(() => {})
+}
+
+/**
+ * Reserva el correo de pedido recibido con lo que va a decir (lib/received-email.ts).
+ * `release` deja el pedido como estaba si el envío falla, para que el siguiente intento lo repita.
+ */
+export async function claimReceivedEmail(orderId: string, content: string, paymentMethod: string) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const order = await client.fetch(`*[_id == $id][0]{ _rev, receivedEmailSent, receivedEmailContent }`, { id: orderId })
+    const kind = order && receivedEmailKind(order, content, paymentMethod)
+    if (!kind) return null
+    try {
+      await client.patch(orderId).ifRevisionId(order._rev).set({ receivedEmailSent: true, receivedEmailContent: content }).commit()
+    } catch {
+      continue // Otro proceso modificó el pedido entre la lectura y la escritura: volver a mirar
+    }
+    const previous = kind === "new" ? { receivedEmailSent: false } : { receivedEmailContent: order.receivedEmailContent }
+    const release = async () => {
+      await client.patch(orderId).set(previous).commit().catch(() => {})
+    }
+    return { kind, release }
+  }
+  return null
 }

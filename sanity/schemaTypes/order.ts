@@ -301,6 +301,14 @@ export const order = defineType({
             hidden: true,
         }),
         defineField({
+            name: 'receivedEmailContent',
+            title: 'Productos y total del último correo de pedido recibido',
+            type: 'string',
+            group: 'details',
+            readOnly: true,
+            hidden: true,
+        }),
+        defineField({
             name: 'confirmationEmailSent',
             title: 'Correo de compra confirmada enviado',
             type: 'boolean',

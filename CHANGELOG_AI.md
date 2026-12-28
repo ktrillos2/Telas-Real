@@ -1,5 +1,8 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-28 — Correo cuando el cliente cambia el pedido antes de pagar
+- El aviso interno «Nuevo pedido - Pendiente de pago» salía una sola vez: si el cliente volvía y cambiaba el carrito, quedaba con los productos viejos (pedido 10549). Ahora llega otro, «Pedido actualizado», solo si cambian los productos o el total (`lib/received-email.ts`).
+
 ## 2026-12-28 — Delantales, manteles y cojines por unidad
 - `isFinishedProduct` (`lib/utils.ts`): los productos cuyo nombre o enlace empieza por delantal, mantel, cojín o «combo cojín» se venden por unidad en ficha, tarjetas, carrito, checkout y confirmación. No cuentan como hilos en los descuentos.
 - Correos de pedido, carrito abandonado y recordatorio de despacho dicen unidades cuando corresponde (también hilos y tijeras).

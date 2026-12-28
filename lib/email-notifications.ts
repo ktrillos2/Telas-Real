@@ -162,14 +162,14 @@ export async function sendOrderEmail(order: any, status: string, messageOverride
         if (sendToAdmin) {
             const statusLabel = orderStatusLabel(status, emailProps.paymentMethod);
             const isUpdate = isOrderStatusUpdate(status);
-            const adminHtml = await render(AdminOrderNotification({ ...emailProps, statusLabel, isStatusUpdate: isUpdate }));
+            const adminHtml = await render(AdminOrderNotification({ ...emailProps, statusLabel, isStatusUpdate: isUpdate, isContentUpdate: order.contentUpdated === true }));
             const adminSend = await resend.emails.send({
                 from: 'Telas Real <tiendavirtual@telasreal.com>',
                 to: [adminEmail],
                 // Nuevo pedido vs. cambio de estado de un pedido existente (para no confundirlo con otra compra)
                 subject: isUpdate
                     ? `Actualización de estado - Pedido #${emailProps.orderId}: ${statusLabel} - ${emailProps.customerName}`
-                    : `Nuevo pedido #${emailProps.orderId} - ${statusLabel} - ${emailProps.customerName}`,
+                    : `${order.contentUpdated ? 'Pedido actualizado' : 'Nuevo pedido'} #${emailProps.orderId} - ${statusLabel} - ${emailProps.customerName}`,
                 html: adminHtml,
             });
             results.push({ type: 'admin', data: adminSend });

@@ -40,6 +40,8 @@ interface AdminOrderNotificationProps {
     statusLabel?: string;
     /** true = el pedido ya existía y solo cambió de estado (no es una compra nueva) */
     isStatusUpdate?: boolean;
+    /** true = el cliente cambió los productos antes de pagar: reemplaza el correo anterior del mismo pedido */
+    isContentUpdate?: boolean;
     paymentMethod: string;
     deliveryMethod?: string;
     carrier?: string;
@@ -60,6 +62,7 @@ export const AdminOrderNotification = ({
     status,
     statusLabel,
     isStatusUpdate = false,
+    isContentUpdate = false,
     paymentMethod,
     deliveryMethod,
     carrier,
@@ -76,7 +79,7 @@ export const AdminOrderNotification = ({
                 <Head />
                 <Preview>{isStatusUpdate
                     ? `Actualización de estado del pedido #${orderId}: ${statusLabel || status} - ${customerName}. No es una compra nueva.`
-                    : `Nuevo pedido #${orderId} - ${customerName} ${isPickup ? '[RETIRO EN TIENDA]' : ''}`}</Preview>
+                    : `${isContentUpdate ? 'Pedido actualizado' : 'Nuevo pedido'} #${orderId} - ${customerName} ${isPickup ? '[RETIRO EN TIENDA]' : ''}`}</Preview>
                 <Body className="bg-gray-100 font-sans my-auto mx-auto px-2 py-8">
                     <Container className="max-w-[600px] mx-auto bg-white rounded-lg shadow-sm border border-gray-200">
 
@@ -85,11 +88,17 @@ export const AdminOrderNotification = ({
                             <Heading className="text-xl font-bold text-gray-800 m-0">
                                 {isStatusUpdate
                                     ? `🔄 Actualización de estado del pedido #${orderId}`
+                                    : isContentUpdate ? `🔄 Pedido #${orderId} actualizado por el cliente`
                                     : isPickup ? "🏬 Nuevo Pedido para Retiro en Tienda" : "🔔 Nuevo Pedido Recibido"}
                             </Heading>
                             {isStatusUpdate && (
                                 <Text className="text-sm text-blue-700 bg-blue-50 rounded px-3 py-2 mt-3 mb-0">
                                     Este pedido ya existía: solo cambió su estado a <strong>{statusLabel || status}</strong>. No es una compra nueva.
+                                </Text>
+                            )}
+                            {isContentUpdate && (
+                                <Text className="text-sm text-blue-700 bg-blue-50 rounded px-3 py-2 mt-3 mb-0">
+                                    El cliente cambió los productos o el total antes de pagar. Este correo <strong>reemplaza al anterior</strong> del mismo pedido.
                                 </Text>
                             )}
                             <Text className="text-gray-500 text-sm mt-1 mb-0">
