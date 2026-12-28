@@ -50,7 +50,10 @@ export async function claimReceivedEmail(orderId: string, content: string, payme
     }
     const previous = kind === "new" ? { receivedEmailSent: false } : { receivedEmailContent: order.receivedEmailContent }
     const release = async () => {
-      await client.patch(orderId).set(previous).commit().catch(() => {})
+      const now = await client.fetch(`*[_id == $id][0]{ _rev, receivedEmailContent }`, { id: orderId }).catch(() => null)
+      // Otro intento ya reservó un correo más nuevo: no se toca
+      if (now?.receivedEmailContent !== content) return
+      await client.patch(orderId).ifRevisionId(now._rev).set(previous).commit().catch(() => {})
     }
     return { kind, release }
   }

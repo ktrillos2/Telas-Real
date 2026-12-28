@@ -254,9 +254,9 @@ async function handleDispatchReminders(req: Request) {
       }
 
       // Customer info
-      const customerName = order.shippingAddress?.fullName || order.shippingAddress?.firstName 
-        ? `${order.shippingAddress?.firstName || ''} ${order.shippingAddress?.lastName || ''}`.trim()
-        : 'Cliente Telas Real';
+      const customerName = order.shippingAddress?.fullName
+        || `${order.shippingAddress?.firstName || ''} ${order.shippingAddress?.lastName || ''}`.trim()
+        || 'Cliente Telas Real';
 
       return {
         id: order._id,
