@@ -1,7 +1,7 @@
 # CHANGELOG AI - Telas Real
 
-## 2026-12-28 — Delantales y manteles por unidad
-- `isFinishedProduct` (`lib/utils.ts`): los productos cuyo nombre o enlace empieza por delantal/mantel se venden por unidad en ficha, tarjetas, carrito, checkout y confirmación. No cuentan como hilos en los descuentos.
+## 2026-12-28 — Delantales, manteles y cojines por unidad
+- `isFinishedProduct` (`lib/utils.ts`): los productos cuyo nombre o enlace empieza por delantal, mantel, cojín o «combo cojín» se venden por unidad en ficha, tarjetas, carrito, checkout y confirmación. No cuentan como hilos en los descuentos.
 - Correos de pedido, carrito abandonado y recordatorio de despacho dicen unidades cuando corresponde (también hilos y tijeras).
 
 ## 2026-12-26 — Admin: nombre, código, tema y palabras de cada diseño en una sola ventana

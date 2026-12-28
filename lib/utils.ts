@@ -6,11 +6,11 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
- * Productos terminados que se venden por unidad (delantales, manteles). Se mira el comienzo del nombre o del
+ * Productos terminados que se venden por unidad (delantales, manteles, cojines y su combo con bolsa). Se mira el comienzo del nombre o del
  * enlace, porque el carrito y los pedidos solo guardan eso; «Tela para manteles» sigue siendo por metro.
  */
 export function isFinishedProduct(item?: { slug?: string | null; title?: string | null; name?: string | null } | null): boolean {
-  return [item?.slug, item?.name || item?.title].some((v) => /^\s*(delantal|mantel)(es)?\b/i.test(v || ''))
+  return [item?.slug, item?.name || item?.title].some((v) => /^\s*(combo[\s-]+)?(delantal|mantel|coj[ií]n)(es)?\b/i.test((v || '').normalize('NFC')))
 }
 
 /**
