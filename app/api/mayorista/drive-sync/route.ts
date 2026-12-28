@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { client } from '@/sanity/lib/client'
+import { rejectUnlessAdmin } from '@/lib/admin-key'
 import { parseWholesaleWorkbook, ParsedWholesaleClient, isValidClientName } from '@/lib/wholesaleExcelParser'
 import * as XLSX from 'xlsx'
 import fs from 'fs'
@@ -46,6 +47,8 @@ function getLocalWorkbookPath(): string | null {
 
 // GET: Probar conexión y escanear pestañas del Google Sheet (o archivo local)
 export async function GET(req: NextRequest) {
+  const rejected = await rejectUnlessAdmin(req)
+  if (rejected) return rejected
   try {
     const { searchParams } = new URL(req.url)
     let webhookUrl = searchParams.get('url')
@@ -178,6 +181,8 @@ async function deleteAllMayoristas(): Promise<number> {
 
 // POST: Sincronizar en Vivo (PULL desde Drive, IMPORT local o PUSH hacia Drive)
 export async function POST(req: NextRequest) {
+  const rejected = await rejectUnlessAdmin(req)
+  if (rejected) return rejected
   try {
     const body = await req.json()
     const { action = 'pull', webhookUrl: paramUrl, clientData, cleanSync = false } = body

@@ -2,6 +2,7 @@ import { isUnitProduct } from "@/lib/utils"
 import { NextResponse } from 'next/server';
 import { client } from '@/sanity/lib/client';
 import resend from '@/lib/resend';
+import { checkAdminKey } from '@/lib/admin-key';
 import { DispatchReminderEmailTemplate, type DispatchOrderItem } from '@/components/emails/dispatch-reminder-template';
 import {
   getColombiaDateParts,
@@ -80,12 +81,28 @@ export async function POST(req: Request) {
   return handleDispatchReminders(req);
 }
 
+/**
+ * "full": clave del admin o CRON_SECRET, puede usar ?preview, ?test y ?email.
+ * "cron": sin CRON_SECRET en Vercel el cron solo se reconoce por su nombre, que cualquiera puede imitar:
+ * envía el recordatorio al correo configurado y nada más.
+ */
+async function accessLevel(req: Request): Promise<'full' | 'cron' | null> {
+  const secret = process.env.CRON_SECRET;
+  if (secret && req.headers.get('authorization') === `Bearer ${secret}`) return 'full';
+  if (!secret && (req.headers.get('user-agent') || '').includes('vercel-cron')) return 'cron';
+  return (await checkAdminKey(req)) === 'ok' ? 'full' : null;
+}
+
 async function handleDispatchReminders(req: Request) {
+  const access = await accessLevel(req);
+  if (!access) return NextResponse.json({ success: false, error: 'UNAUTHORIZED' }, { status: 401 });
+
   try {
     const url = new URL(req.url);
-    const isTest = url.searchParams.get('test') === 'true';
-    const previewOnly = url.searchParams.get('preview') === 'true';
-    const customRecipient = url.searchParams.get('email');
+    const options = access === 'full' ? url.searchParams : new URLSearchParams();
+    const isTest = options.get('test') === 'true';
+    const previewOnly = options.get('preview') === 'true';
+    const customRecipient = options.get('email');
 
     const now = new Date();
     const nowParts = getColombiaDateParts(now);
@@ -324,7 +341,6 @@ async function handleDispatchReminders(req: Request) {
         urgentToday: urgentOrdersCount,
         nextDay: nextDayOrdersCount,
       },
-      orders: processedOrders,
     });
 
   } catch (error: any) {

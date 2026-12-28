@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import { useFormValue, useClient } from 'sanity'
+import { useAdminFetch } from './useAdminFetch'
 import {
   calculateFabricProgress,
   MONTH_NAMES,
@@ -12,6 +13,7 @@ import {
 
 export function WholesaleProgressEditor() {
   const sanityClient = useClient({ apiVersion: '2024-01-01' })
+  const adminFetch = useAdminFetch()
 
   // Leer datos del documento clienteMayorista actual en Sanity
   const docId = useFormValue(['_id']) as string | undefined
@@ -82,7 +84,7 @@ export function WholesaleProgressEditor() {
     setStatusMessage({ type: 'info', text: '⚡ Guardando y sincronizando con Google Sheets...' })
 
     try {
-      const res = await fetch('/api/sync/sanity-to-google', {
+      const res = await adminFetch('/api/sync/sanity-to-google', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

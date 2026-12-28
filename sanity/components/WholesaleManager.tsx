@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useClient } from 'sanity'
+import { useAdminFetch } from './useAdminFetch'
 import { isValidClientName } from '@/lib/wholesaleExcelParser'
 
 const MONTHS = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE']
@@ -2018,6 +2019,7 @@ const EMPTY_FORM = {
 
 export function WholesaleManager() {
   const client = useClient({ apiVersion: '2023-05-03' })
+  const adminFetch = useAdminFetch()
   const [users, setUsers] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -2234,7 +2236,7 @@ export function WholesaleManager() {
   const handleClearAllMayoristas = async () => {
     setIsClearingAll(true)
     try {
-      const res = await fetch('/api/mayorista/drive-sync', {
+      const res = await adminFetch('/api/mayorista/drive-sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'clear_all' })
@@ -2259,7 +2261,7 @@ export function WholesaleManager() {
     setIsSyncingDrive(true)
     const t0 = performance.now()
     try {
-      const res = await fetch('/api/mayorista/drive-sync', {
+      const res = await adminFetch('/api/mayorista/drive-sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'pull', cleanSync: replaceOnSync })
@@ -2289,7 +2291,7 @@ export function WholesaleManager() {
     setIsImportingLocal(true)
     const t0 = performance.now()
     try {
-      const res = await fetch('/api/mayorista/drive-sync', {
+      const res = await adminFetch('/api/mayorista/drive-sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'import_local', cleanSync: replaceOnSync })
@@ -2320,7 +2322,7 @@ export function WholesaleManager() {
     setIsScanModalOpen(true)
     try {
       const query = inputWebhookUrl ? `?url=${encodeURIComponent(inputWebhookUrl)}` : ''
-      const res = await fetch(`/api/mayorista/drive-sync${query}`)
+      const res = await adminFetch(`/api/mayorista/drive-sync${query}`)
       const data = await res.json()
       if (res.ok && data.connected) {
         setScanResult(data)
@@ -2343,7 +2345,7 @@ export function WholesaleManager() {
     }
     setIsSaving(true)
     try {
-      const res = await fetch('/api/mayorista/drive-sync', {
+      const res = await adminFetch('/api/mayorista/drive-sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'save_url', webhookUrl: inputWebhookUrl.trim() })
@@ -2450,7 +2452,7 @@ export function WholesaleManager() {
 
     // 2. Enviar al backend de forma ultra-rápida (Sanity en ~200ms + Sheet en background)
     try {
-      const res = await fetch('/api/sync/sanity-to-google', {
+      const res = await adminFetch('/api/sync/sanity-to-google', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2542,7 +2544,7 @@ export function WholesaleManager() {
         }).commit()
 
         // Sincronizar mes actual/seleccionado con backend y Google Sheets
-        await fetch('/api/sync/sanity-to-google', {
+        await adminFetch('/api/sync/sanity-to-google', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -2585,7 +2587,7 @@ export function WholesaleManager() {
           mes: targetMes,
         }
 
-        fetch('/api/mayorista/drive-sync', {
+        adminFetch('/api/mayorista/drive-sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

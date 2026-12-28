@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 import { Box, Button, Card, Flex, Spinner, Stack, Text, TextArea } from '@sanity/ui'
 import { ArrowRight, Compass, Send, X } from 'lucide-react'
 import { useClient, type LayoutProps } from 'sanity'
-import { ADMIN_HELP_KEY_HEADER, ADMIN_HELP_KEY_ID, getAdminEntry, searchAdminMap, type AdminEntry } from '../../lib/admin-map'
+import { getAdminEntry, searchAdminMap, type AdminEntry } from '../../lib/admin-map'
 import { CONFIG_CHECK_QUERY, findConfigIssues, isConfigCheckQuestion } from '../../lib/admin-checks'
 import { OPEN_HELP_CHAT_EVENT, useAdminNavigate } from './adminNavigation'
 import { StepList } from './StepList'
+import { useAdminFetch } from './useAdminFetch'
 
 /**
  * Chat de ayuda flotante del admin (botón redondo abajo en el centro).
@@ -32,13 +33,6 @@ const SUGGESTIONS = [
 ]
 
 const toLink = (e: AdminEntry): HelpLink => ({ id: e.id, title: e.title, path: e.path, route: e.route })
-
-const postQuestion = (key: string | null, body: string) =>
-  fetch('/api/admin-help', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(key ? { [ADMIN_HELP_KEY_HEADER]: key } : {}) },
-    body,
-  })
 
 /** Respuesta con la guía, sin IA (si la IA no está disponible) */
 function localAnswer(question: string): Msg {
@@ -81,17 +75,7 @@ export function AdminHelpChat() {
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const navigate = useAdminNavigate()
   const client = useClient({ apiVersion: '2024-01-01' })
-  const keyRef = useRef<string | null>(null)
-
-  // Clave de la IA: un documento privado que solo se lee con sesión en el admin (cookie o token)
-  const readKey = useCallback(async (): Promise<string | null> => {
-    try {
-      const key = await client.fetch<string | null>(`*[_id == $id][0].key`, { id: ADMIN_HELP_KEY_ID }, { perspective: 'raw' })
-      return typeof key === 'string' && key ? key : null
-    } catch {
-      return null
-    }
-  }, [client])
+  const adminFetch = useAdminFetch()
 
   // «¿Falta configurar algo?»: revisa lo publicado y lista los campos importantes vacíos, con botón para ir
   const checkConfig = useCallback(async (): Promise<Msg> => {
@@ -134,14 +118,11 @@ export function AdminHelpChat() {
         return
       }
       try {
-        const body = JSON.stringify({ question, history })
-        if (!keyRef.current) keyRef.current = await readKey()
-        let res = await postQuestion(keyRef.current, body)
-        if (res.status === 401) {
-          // La clave aún no existía (el servidor la crea con la primera pregunta) o cambió: se lee otra vez
-          keyRef.current = await readKey()
-          if (keyRef.current) res = await postQuestion(keyRef.current, body)
-        }
+        const res = await adminFetch('/api/admin-help', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question, history }),
+        })
         if (!res.ok) throw new Error(String(res.status))
         const data = await res.json()
         reply = {
@@ -158,7 +139,7 @@ export function AdminHelpChat() {
       setMessages((prev) => [...prev, reply])
       setLoading(false)
     },
-    [loading, messages, readKey, checkConfig]
+    [loading, messages, adminFetch, checkConfig]
   )
 
   // Abrir desde la Guía ("Preguntarle al chat de ayuda"), con o sin pregunta

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { updateClientProgress, syncGoogleSheet, getFabricSettings } from '@/lib/wholesale/wholesaleService'
 import { client } from '@/sanity/lib/client'
+import { rejectUnlessAdmin } from '@/lib/admin-key'
 import { calculateFabricProgress, getCurrentMonthName, getCurrentYear } from '@/lib/wholesale/fabricCalculator'
 
 /**
@@ -31,8 +32,10 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
 
-    // Caso 1: Payload directo desde Studio / API
+    // Caso 1: Payload directo desde el admin (con su clave)
     if (body.clienteId) {
+      const rejected = await rejectUnlessAdmin(req)
+      if (rejected) return rejected
       const {
         clienteId,
         mes = getCurrentMonthName(),
@@ -66,7 +69,8 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    // Caso 2: Webhook de Sanity para clienteMayorista
+    // Caso 2: Webhook de Sanity para clienteMayorista. No lleva clave: solo vuelve a copiar al Sheet
+    // configurado lo que ya está guardado, y no devuelve datos del cliente
     if (body._type === 'clienteMayorista' && body._id) {
       const realId = String(body._id).replace(/^drafts\./, '')
       const clienteDoc = await client.withConfig({ useCdn: false }).fetch(
@@ -102,7 +106,7 @@ export async function POST(req: NextRequest) {
         precioKg
       })
 
-      const pushResult = await syncGoogleSheet({
+      await syncGoogleSheet({
         cliente: clienteDoc,
         monthRecord: lastMonth,
         calculations
@@ -111,8 +115,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: true,
         source: 'sanity-webhook',
-        pushedMonth: lastMonth.mes,
-        pushResult
+        pushedMonth: lastMonth.mes
       })
     }
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { client } from '@/sanity/lib/client'
+import { rejectUnlessAdmin } from '@/lib/admin-key'
 import { getFabricSettings, getStoredWebhookUrl } from '@/lib/wholesale/wholesaleService'
 import {
   calculateFabricProgress,
@@ -359,6 +360,8 @@ async function executeGoogleToSanitySync(providedUrl?: string) {
 }
 
 export async function GET(req: NextRequest) {
+  const rejected = await rejectUnlessAdmin(req)
+  if (rejected) return rejected
   try {
     const { searchParams } = new URL(req.url)
     const url = searchParams.get('url') || undefined
@@ -374,6 +377,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const rejected = await rejectUnlessAdmin(req)
+  if (rejected) return rejected
   try {
     const body = await req.json().catch(() => ({}))
     const result = await executeGoogleToSanitySync(body?.url)

@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-28 — Rutas de mayoristas y despachos con clave
+- `/api/mayorista/drive-sync`, `/api/sync/google-to-sanity` y `/api/sync/sanity-to-google` solo responden con sesión en el admin (`lib/admin-key.ts`; en el admin se llaman con `useAdminFetch`). Antes cualquiera podía borrar los mayoristas. El webhook de Sanity sigue entrando, sin devolver datos.
+- `/api/cron/dispatch-reminders` ya no devuelve pedidos ni acepta otro correo sin clave. Los recordatorios automáticos siguen igual; con `CRON_SECRET` en Vercel quedan cerrados del todo.
+
 ## 2026-12-28 — Correo cuando el cliente cambia el pedido antes de pagar
 - El aviso interno «Nuevo pedido - Pendiente de pago» salía una sola vez: si el cliente volvía y cambiaba el carrito, quedaba con los productos viejos (pedido 10549). Ahora llega otro, «Pedido actualizado», solo si cambian los productos o el total (`lib/received-email.ts`).
 
