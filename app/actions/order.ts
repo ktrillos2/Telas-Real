@@ -584,7 +584,9 @@ export async function createOrder(
                 price: item.price,
                 total: (item.price * item.quantity).toString(),
                 image: item.image,
-                productSlug: item.productSlug
+                productSlug: item.productSlug,
+                isCustom: item.isCustom,
+                customDesignUrl: item.customDesignUrl
             })),
             payment_method: paymentMethod,
             payment_method_title: paymentMethod === 'cod' ? (isPickup ? 'Pago en Tienda' : 'Contraentrega') : 'Wompi',

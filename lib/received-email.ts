@@ -7,7 +7,7 @@ type Item = { name?: string; designName?: string; customDesignUrl?: string; quan
 
 /** Resumen de lo que dice el correo (productos y total), sin importar el orden del carrito. */
 export function receivedEmailContent(items: Item[], total: number): string {
-  const lines = items.map((i) => JSON.stringify([i.name || "", i.designName || "", i.customDesignUrl || "", Number(i.quantity), Number(i.price)]))
+  const lines = items.map((i) => JSON.stringify([i.name || "", i.designName || "", Number(i.quantity), Number(i.price), ...(i.customDesignUrl ? [i.customDesignUrl] : [])]))
   return JSON.stringify([lines.sort(), Number(total)])
 }
 
