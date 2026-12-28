@@ -28,7 +28,7 @@ import { stegaClean } from "next-sanity"
 import { DotLottieReact } from '@lottiefiles/dotlottie-react'
 import { InlineCalculator } from "@/components/inline-calculator"
 import { ShippingDispatchNotice } from "@/components/shipping-dispatch-notice"
-import { isUnitProduct } from "@/lib/utils"
+import { isFinishedProduct, isUnitProduct } from "@/lib/utils"
 import { getWhatsAppUrl } from "@/lib/utils/whatsapp"
 import { openWhatsAppTracked } from "@/lib/whatsapp-origin"
 import * as fpixel from "@/lib/fpixel"
@@ -459,7 +459,7 @@ export default function ClientProductView({ product, featuredProducts, initialRe
         const slug = (product?.slug || '').toLowerCase()
         const inSlugs = product?.categorySlugs?.some((s: string) => /hilo/i.test(s))
         const inCats = product?.categories?.some((c: any) => /hilo/i.test(c?.slug?.current || c?.slug || c?.name || c?.title || ''))
-        return /hilo/i.test(name) || /hilo/i.test(slug) || inSlugs || inCats || (isUnit && !/tijera/i.test(name || slug))
+        return /hilo/i.test(name) || /hilo/i.test(slug) || inSlugs || inCats || (isUnit && !isFinishedProduct(product) && !/tijera/i.test(name || slug))
     }, [product, isUnit])
 
     // Rollo cerrado (lista de precios por volumen): se cobra desde el 2º precio y mejora con más rollos
@@ -654,7 +654,7 @@ export default function ClientProductView({ product, featuredProducts, initialRe
             regularPrice: finalRegularPrice,
             categorySlugs: [
                 ...promoCategorySlugs,
-                ...(isUnit ? (/tijera/i.test(product.name || product.slug || '') ? ['tijeras'] : ['hilos']) : [])
+                ...(isUnit && !isFinishedProduct(product) ? (/tijera/i.test(product.name || product.slug || '') ? ['tijeras'] : ['hilos']) : [])
             ],
             ...(rollQ && roll ? { isRoll: true, rollMeters: roll.meters } : {})
         }, purchaseQuantity)

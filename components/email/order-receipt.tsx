@@ -1,4 +1,5 @@
 import { orderStatusLabel } from '@/lib/order-status-labels';
+import { isUnitProduct } from '@/lib/utils';
 import {
     Body,
     Container,
@@ -293,7 +294,7 @@ export const OrderReceiptEmail = ({
 
                                                 <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" }}>
                                                     <span style={{ display: "inline-block", backgroundColor: "#f1f5f9", color: "#475569", fontSize: "11px", fontWeight: 600, padding: "2px 8px", borderRadius: "4px" }}>
-                                                        Metros / Cant: {item.quantity}
+                                                        {isUnitProduct({ name: item.name }) ? 'Unidades' : 'Metros / Cant'}: {item.quantity}
                                                     </span>
 
                                                     {item.designName && (

@@ -1,3 +1,4 @@
+import { isUnitProduct } from "@/lib/utils"
 import { NextResponse } from 'next/server';
 import { client } from '@/sanity/lib/client';
 import resend from '@/lib/resend';
@@ -261,7 +262,7 @@ async function handleDispatchReminders(req: Request) {
           name: it.name || it.title || 'Producto',
           quantity: it.quantity || 1,
           price: it.price || 0,
-          unit: it.unit || 'm',
+          unit: it.unit || (isUnitProduct({ name: it.name }) ? 'und' : 'm'),
         })),
       };
     });

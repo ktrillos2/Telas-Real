@@ -1,5 +1,9 @@
 # CHANGELOG AI - Telas Real
 
+## 2026-12-28 — Delantales y manteles por unidad
+- `isFinishedProduct` (`lib/utils.ts`): los productos cuyo nombre o enlace empieza por delantal/mantel se venden por unidad en ficha, tarjetas, carrito, checkout y confirmación. No cuentan como hilos en los descuentos.
+- Correos de pedido, carrito abandonado y recordatorio de despacho dicen unidades cuando corresponde (también hilos y tijeras).
+
 ## 2026-12-26 — Admin: nombre, código, tema y palabras de cada diseño en una sola ventana
 - «Diseños sublimados» → «Editar» (`BulkEditSublimados.tsx`) permite cambiar lo que ve y busca el cliente; antes solo el nombre del archivo. Filtro «Activos sin nombre para el cliente» y búsqueda sin tildes.
 - Delantales y manteles con nombre, código (DEL-1 a DEL-5, MAN-1 a MAN-6), tema y palabras de búsqueda (no venían en el Excel).

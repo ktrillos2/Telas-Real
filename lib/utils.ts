@@ -6,8 +6,16 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
- * Determina si un producto o ítem pertenece a una categoría que se vende por unidad
- * (como Hilos y Tijeras) en lugar de venderse por metro.
+ * Productos terminados que se venden por unidad (delantales, manteles). Se mira el comienzo del nombre o del
+ * enlace, porque el carrito y los pedidos solo guardan eso; «Tela para manteles» sigue siendo por metro.
+ */
+export function isFinishedProduct(item?: { slug?: string | null; title?: string | null; name?: string | null } | null): boolean {
+  return [item?.slug, item?.name || item?.title].some((v) => /^\s*(delantal|mantel)(es)?\b/i.test(v || ''))
+}
+
+/**
+ * Determina si un producto o ítem se vende por unidad (hilos, tijeras y productos terminados)
+ * en lugar de venderse por metro.
  */
 export function isUnitProduct(item?: {
   categorySlugs?: string[] | null
@@ -47,5 +55,5 @@ export function isUnitProduct(item?: {
   const productName = item.name || item.title || ''
   if (/hilo|tijera/i.test(productName)) return true
 
-  return false
+  return isFinishedProduct(item)
 }

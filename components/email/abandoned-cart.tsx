@@ -1,3 +1,4 @@
+import { isUnitProduct } from '@/lib/utils';
 import {
     Body,
     Container,
@@ -152,7 +153,7 @@ export const AbandonedCartEmail = ({
                                                         </Text>
                                                     )}
                                                     <Text style={{ fontSize: '12px', color: '#64748b', margin: 0 }}>
-                                                        Cantidad: <strong style={{ color: '#334155' }}>{item.quantity} metro(s)</strong>
+                                                        Cantidad: <strong style={{ color: '#334155' }}>{item.quantity} {isUnitProduct({ name: item.name }) ? 'unidad(es)' : 'metro(s)'}</strong>
                                                     </Text>
                                                 </td>
                                                 <td style={{ padding: '10px 0', verticalAlign: 'middle', textAlign: 'right', whiteSpace: 'nowrap' }}>
